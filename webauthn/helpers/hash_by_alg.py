@@ -9,6 +9,7 @@ SHA_256 = [
     COSEAlgorithmIdentifier.RSASSA_PKCS1_v1_5_SHA_256,
 ]
 SHA_384 = [
+    COSEAlgorithmIdentifier.ECDSA_SHA_384,
     COSEAlgorithmIdentifier.RSASSA_PSS_SHA_384,
     COSEAlgorithmIdentifier.RSASSA_PKCS1_v1_5_SHA_384,
 ]
