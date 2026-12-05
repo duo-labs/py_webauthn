@@ -43,6 +43,8 @@ def get_ec2_sig_alg(alg_id: COSEAlgorithmIdentifier) -> EllipticCurveSignatureAl
     """
     if alg_id == COSEAlgorithmIdentifier.ECDSA_SHA_256:
         return ECDSA(SHA256())
+    if alg_id == COSEAlgorithmIdentifier.ECDSA_SHA_384:
+        return ECDSA(SHA384())
     if alg_id == COSEAlgorithmIdentifier.ECDSA_SHA_512:
         return ECDSA(SHA512())
 
