@@ -84,6 +84,12 @@ class AuthorizationList(Sequence):
             ),
         ),
         OptionalNamedType(
+            "mlDsaVariant",
+            Integer().subtype(
+                explicitTag=tag.Tag(tag.tagClassContext, tag.tagFormatSimple, 11)
+            ),
+        ),
+        OptionalNamedType(
             "rsaPublicExponent",
             Integer().subtype(
                 explicitTag=tag.Tag(tag.tagClassContext, tag.tagFormatSimple, 200)
