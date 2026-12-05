@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Changes:**
+
+- `"android-key"` attestation verification now accepts attestation certificates for ML-DSA keys, whose key description contains an additional context-specific `[11]` tag in the `AuthorizationList`
+
 ## v3.0.1
 
 **Changes:**
