@@ -13,7 +13,7 @@ from webauthn.helpers.cose import COSEAlgorithmIdentifier
 
 supported_pub_key_algs = [
     COSEAlgorithmIdentifier.ML_DSA_44,  # -48
-    COSEAlgorithmIdentifier.ML_DSA_64,  # -49
+    COSEAlgorithmIdentifier.ML_DSA_65,  # -49
     COSEAlgorithmIdentifier.ML_DSA_87,  # -50
     # The non-PQC algorithms that py_webauthn specifies by default
     COSEAlgorithmIdentifier.EDDSA,  # -8
