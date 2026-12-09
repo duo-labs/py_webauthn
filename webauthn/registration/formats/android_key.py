@@ -1,5 +1,5 @@
 import hashlib
-from typing import List, cast
+from typing import List
 
 from pyasn1.type.univ import OctetString
 from pyasn1.codec.ber.decoder import decode as ber_decode
@@ -8,7 +8,6 @@ from pyasn1_modules.rfc5280 import Certificate
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from OpenSSL.crypto import (
-    _PublicKey,
     load_certificate,
     dump_certificate,
     FILETYPE_PEM,
@@ -38,6 +37,7 @@ from webauthn.helpers.known_root_certs import (
     google_hardware_attestation_root_4,
     google_hardware_attestation_root_5,
 )
+from webauthn.helpers.load_cert_public_key import load_cert_public_key
 from webauthn.helpers.structs import AttestationStatement
 
 
@@ -121,11 +121,7 @@ def verify_android_key(
     # algorithm specified in alg.
     try:
         attestation_cert_bytes = attestation_statement.x5c[0]
-        attestation_cert = load_certificate(FILETYPE_ASN1, attestation_cert_bytes)
-        attestation_cert_pub_key = attestation_cert.get_pubkey().to_cryptography_key()
-        # to_cryptography_key() is of type _Key which includes _PrivateKey types as well. But we
-        # know this is the _PublicKey subset of _Key so help type checking understand that
-        attestation_cert_pub_key = cast(_PublicKey, attestation_cert_pub_key)
+        attestation_cert_pub_key = load_cert_public_key(attestation_cert_bytes)
     except Exception as exc:
         raise InvalidRegistrationResponse(
             "Could not parse attestation certificate public key. See __cause__ for more info (Android Key)"
