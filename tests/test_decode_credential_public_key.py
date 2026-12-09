@@ -1,7 +1,7 @@
 from unittest import TestCase
 
 from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
-from webauthn.helpers.cose import COSEKTY, COSEAlgorithmIdentifier
+from webauthn.helpers.cose import COSECRV, COSEKTY, COSEAlgorithmIdentifier
 from webauthn.helpers.decode_credential_public_key import (
     DecodedEC2PublicKey,
     DecodedRSAPublicKey,
@@ -65,4 +65,31 @@ class TestDecodeCredentialPublicKey(TestCase):
         assert (
             decoded.y
             and bytes_to_base64url(decoded.y) == "o0EM9dj0V-xJ1JwpE2XZ_8NRIt5KVvr71Zl0rB8BWOs"
+        )
+
+    def test_decodes_p384_ec2_public_key(self) -> None:
+        """
+        This ES384 (P-384) public key was generated on a real FIDO2 device via
+        tools.passkeys.dev in December 2026, provided by @MasterKale in
+        https://github.com/duo-labs/py_webauthn/pull/297. The trailing credProtect extension
+        bytes in the original capture were removed to match what registration stores.
+        """
+        decoded = decode_credential_public_key(
+            base64url_to_bytes(
+                "pQECAzgiIAIhWDCgQoJhJ_giWPLxzXmwPZqDkzKNkCqyfDdecjCuumJfkrOTKaNXxunC5QsVMtzD1r0iWDCtrghV298CXRDQH6CL0cT9YhmRXwXch1ta-nucnHwz6uBWR6Bf7-ry-n2vXx-0zU4"
+            )
+        )
+
+        if not isinstance(decoded, DecodedEC2PublicKey):
+            self.fail(f"Expected DecodedEC2PublicKey, got {type(decoded).__name__}")
+        self.assertEqual(decoded.kty, COSEKTY.EC2)
+        self.assertEqual(decoded.alg, COSEAlgorithmIdentifier.ECDSA_SHA_384)
+        self.assertEqual(decoded.crv, COSECRV.P384)
+        self.assertEqual(
+            bytes_to_base64url(decoded.x),
+            "oEKCYSf4Iljy8c15sD2ag5MyjZAqsnw3XnIwrrpiX5KzkymjV8bpwuULFTLcw9a9",
+        )
+        self.assertEqual(
+            bytes_to_base64url(decoded.y),
+            "ra4IVdvfAl0Q0B-gi9HE_WIZkV8F3IdbWvp7nJx8M-rgVkegX-_q8vp9r18ftM1O",
         )

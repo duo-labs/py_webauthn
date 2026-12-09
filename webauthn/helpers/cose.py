@@ -7,6 +7,7 @@ class COSEAlgorithmIdentifier(int, Enum):
     Members:
         `ECDSA_SHA_256`
         `EDDSA`
+        `ECDSA_SHA_384`
         `ECDSA_SHA_512`
         `RSASSA_PSS_SHA_256`
         `RSASSA_PSS_SHA_384`
@@ -25,6 +26,7 @@ class COSEAlgorithmIdentifier(int, Enum):
 
     ECDSA_SHA_256 = -7
     EDDSA = -8
+    ECDSA_SHA_384 = -35
     ECDSA_SHA_512 = -36
     RSASSA_PSS_SHA_256 = -37
     RSASSA_PSS_SHA_384 = -38
