@@ -40,7 +40,7 @@ class TestGenerateRegistrationOptions(TestCase):
         )
         assert options.pub_key_cred_params[0] == PublicKeyCredentialParameters(
             type="public-key",
-            alg=COSEAlgorithmIdentifier.EDDSA,
+            alg=COSEAlgorithmIdentifier.ECDSA_SHA_384,
         )
         assert options.timeout == 60000
         assert options.exclude_credentials == []
@@ -137,8 +137,8 @@ class TestGenerateRegistrationOptions(TestCase):
 
     def test_suggests_popular_default_supported_algorithms(self) -> None:
         """
-        Popular = Ed25519 is pretty cool, so use it when it's available. ES256 and RS256 are safe
-        and common fallbacks.
+        Popular = ES384 is preferred when available since P-256 is on its way out. Ed25519 is
+        pretty cool, so use it next. ES256 and RS256 are safe and common fallbacks.
         """
         options = generate_registration_options(
             rp_id="example.com",
@@ -147,16 +147,12 @@ class TestGenerateRegistrationOptions(TestCase):
             user_id=None,
         )
 
-        self.assertEqual(len(options.pub_key_cred_params), 3)
         self.assertEqual(
-            options.pub_key_cred_params[0].alg,
-            COSEAlgorithmIdentifier.EDDSA,
-        )
-        self.assertEqual(
-            options.pub_key_cred_params[1].alg,
-            COSEAlgorithmIdentifier.ECDSA_SHA_256,
-        )
-        self.assertEqual(
-            options.pub_key_cred_params[2].alg,
-            COSEAlgorithmIdentifier.RSASSA_PKCS1_v1_5_SHA_256,
+            [param.alg for param in options.pub_key_cred_params],
+            [
+                COSEAlgorithmIdentifier.ECDSA_SHA_384,
+                COSEAlgorithmIdentifier.EDDSA,
+                COSEAlgorithmIdentifier.ECDSA_SHA_256,
+                COSEAlgorithmIdentifier.RSASSA_PKCS1_v1_5_SHA_256,
+            ],
         )
