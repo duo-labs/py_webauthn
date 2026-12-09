@@ -12,6 +12,7 @@ from webauthn.helpers import (
 )
 from webauthn.helpers.exceptions import (
     InvalidAttestationObjectStructure,
+    InvalidPublicKeyStructure,
     InvalidRegistrationResponse,
     InvalidJSONStructure,
 )
@@ -424,6 +425,52 @@ class TestVerifyRegistrationResponse(TestCase):
             )
 
         self.assertIsInstance(raised.exception.__cause__, InvalidAttestationObjectStructure)
+
+    def test_raises_on_incomplete_credential_public_key(self) -> None:
+        credential_public_key = base64url_to_bytes(
+            "pQECAyYgASFYIEhW1CRfuNlIN6XTPKw0RbvzeaIlRMrDwwep-uq_-3WQIlgg1FZwd_RZRsqS_qgKCDvcVh7ScoKNo3w5h5fv3ihUSww"
+        )
+        attestation_object: dict = parse_cbor(
+            base64url_to_bytes(
+                "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVjESZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2NFAAAAFwAAAAAAAAAAAAAAAAAAAAAAQPctcQPE5oNRRJk_nO_371mf7qE7qIodzr0eOf6ACvnMB1oQG165dqutoi1U44shGezu5_gkTjmOPeJO0N8a7P-lAQIDJiABIVggSFbUJF-42Ug3pdM8rDRFu_N5oiVEysPDB6n66r_7dZAiWCDUVnB39FlGypL-qAoIO9xWHtJygo2jfDmHl-_eKFRLDA"
+            )
+        )
+        auth_data: bytes = attestation_object["authData"]
+        assert auth_data.endswith(credential_public_key)
+        public_key: dict = parse_cbor(credential_public_key)
+
+        for missing in public_key:
+            with self.subTest(missing=missing):
+                incomplete_key = {k: v for k, v in public_key.items() if k != missing}
+                attestation_object["authData"] = auth_data[
+                    : -len(credential_public_key)
+                ] + encode_cbor(incomplete_key)
+
+                with self.assertRaisesRegex(
+                    InvalidRegistrationResponse,
+                    "Credential public key was malformed. See __cause__ for more info",
+                ) as raised:
+                    verify_registration_response(
+                        credential={
+                            "id": "9y1xA8Tmg1FEmT-c7_fvWZ_uoTuoih3OvR45_oAK-cwHWhAbXrl2q62iLVTjiyEZ7O7n-CROOY494k7Q3xrs_w",
+                            "rawId": "9y1xA8Tmg1FEmT-c7_fvWZ_uoTuoih3OvR45_oAK-cwHWhAbXrl2q62iLVTjiyEZ7O7n-CROOY494k7Q3xrs_w",
+                            "response": {
+                                "attestationObject": bytes_to_base64url(
+                                    encode_cbor(attestation_object)
+                                ),
+                                "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiVHdON240V1R5R0tMYzRaWS1xR3NGcUtuSE00bmdscXN5VjBJQ0psTjJUTzlYaVJ5RnRya2FEd1V2c3FsLWdrTEpYUDZmbkYxTWxyWjUzTW00UjdDdnciLCJvcmlnaW4iOiJodHRwOi8vbG9jYWxob3N0OjUwMDAiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+                            },
+                            "type": "public-key",
+                            "clientExtensionResults": {},
+                        },
+                        expected_challenge=base64url_to_bytes(
+                            "TwN7n4WTyGKLc4ZY-qGsFqKnHM4nglqsyV0ICJlN2TO9XiRyFtrkaDwUvsql-gkLJXP6fnF1MlrZ53Mm4R7Cvw"
+                        ),
+                        expected_origin="http://localhost:5000",
+                        expected_rp_id="localhost",
+                    )
+
+                self.assertIsInstance(raised.exception.__cause__, InvalidPublicKeyStructure)
 
     def test_raises_on_bad_client_data_json(self) -> None:
         with self.assertRaisesRegex(

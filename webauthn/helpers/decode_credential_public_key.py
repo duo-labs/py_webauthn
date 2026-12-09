@@ -64,8 +64,8 @@ def decode_credential_public_key(
 
     decoded_key: dict = parse_cbor(key)
 
-    kty = decoded_key[COSEKey.KTY]
-    alg = decoded_key[COSEKey.ALG]
+    kty = decoded_key.get(COSEKey.KTY)
+    alg = decoded_key.get(COSEKey.ALG)
 
     if not kty:
         raise InvalidPublicKeyStructure("Credential public key missing kty")
@@ -73,8 +73,8 @@ def decode_credential_public_key(
         raise InvalidPublicKeyStructure("Credential public key missing alg")
 
     if kty == COSEKTY.OKP:
-        crv = decoded_key[COSEKey.CRV]
-        x = decoded_key[COSEKey.X]
+        crv = decoded_key.get(COSEKey.CRV)
+        x = decoded_key.get(COSEKey.X)
 
         if not crv:
             raise InvalidPublicKeyStructure("OKP credential public key missing crv")
@@ -88,9 +88,9 @@ def decode_credential_public_key(
             x=x,
         )
     elif kty == COSEKTY.EC2:
-        crv = decoded_key[COSEKey.CRV]
-        x = decoded_key[COSEKey.X]
-        y = decoded_key[COSEKey.Y]
+        crv = decoded_key.get(COSEKey.CRV)
+        x = decoded_key.get(COSEKey.X)
+        y = decoded_key.get(COSEKey.Y)
 
         if not crv:
             raise InvalidPublicKeyStructure("EC2 credential public key missing crv")
@@ -107,8 +107,8 @@ def decode_credential_public_key(
             y=y,
         )
     elif kty == COSEKTY.RSA:
-        n = decoded_key[COSEKey.N]
-        e = decoded_key[COSEKey.E]
+        n = decoded_key.get(COSEKey.N)
+        e = decoded_key.get(COSEKey.E)
 
         if not n:
             raise InvalidPublicKeyStructure("RSA credential public key missing n")
@@ -122,7 +122,7 @@ def decode_credential_public_key(
             e=e,
         )
     elif kty == COSEKTY.ML_DSA:
-        pub = decoded_key[COSEKey.PUB]
+        pub = decoded_key.get(COSEKey.PUB)
 
         if not pub:
             raise InvalidPublicKeyStructure("ML-DSA credential public key missing pub")
