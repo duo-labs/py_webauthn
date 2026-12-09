@@ -4,8 +4,11 @@
 
 **Changes:**
 
-- `"android-key"` attestation verification now accepts attestation certificates for ML-DSA keys, whose key description contains an additional context-specific `[11]` tag in the `AuthorizationList`
-- `verify_registration_response()` now raises `InvalidRegistrationResponse` when the credential public key can't be decoded, for example when it is missing a required COSE member (previously `KeyError`, `InvalidPublicKeyStructure` or `UnsupportedPublicKeyType`)
+- `"packed"` attestation verification now accepts attestation certificates that `cryptography>=49.0.0` refuses to load, such as Samsung Pass' certificate, which encodes explicit NULL parameters in its signature `AlgorithmIdentifier` ([#293](https://github.com/duo-labs/py_webauthn/pull/293), h/t @daeho-ro)
+- `verify_registration_response()` and `verify_authentication_response()` now support ES384 (`COSEAlgorithmIdentifier.ECDSA_SHA_384`) for P-384 credential public keys. `generate_registration_options()` now lists ES384 first in its default `pubKeyCredParams`, ahead of EdDSA, ES256 and RS256 ([#297](https://github.com/duo-labs/py_webauthn/pull/297), h/t @nextgens)
+- `"android-key"` attestation verification now accepts attestation certificates for ML-DSA keys, whose key description contains an additional context-specific `[11]` tag in the `AuthorizationList` ([#298](https://github.com/duo-labs/py_webauthn/pull/298), h/t @CommanderTvis)
+- `"android-key"` attestation verification now accepts key descriptions whose `AuthorizationList` contains `blockMode`, `callerNonce`, `minMacLength`, `mgfDigest`, `earlyBootOnly`, `usageCountLimit` or `userSecureId`, which previously failed to parse ([#291](https://github.com/duo-labs/py_webauthn/pull/291), h/t @choksi2212)
+- `verify_registration_response()` now raises `InvalidRegistrationResponse` when the credential public key can't be decoded, for example when it is missing a required COSE member (previously `KeyError`, `InvalidPublicKeyStructure` or `UnsupportedPublicKeyType`) ([#301](https://github.com/duo-labs/py_webauthn/pull/301), h/t @TohruSu)
 
 ## v3.0.1
 
