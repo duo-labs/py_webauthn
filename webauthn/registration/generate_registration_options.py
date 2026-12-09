@@ -25,7 +25,7 @@ def _generate_pub_key_cred_params(
 
 
 default_supported_pub_key_algs = [
-    COSEAlgorithmIdentifier.ECDSA_SHA_384,  # -35 PQC-safe first
+    COSEAlgorithmIdentifier.ECDSA_SHA_384,  # -35, because P-256 is on its way out
     COSEAlgorithmIdentifier.EDDSA,  # -8
     COSEAlgorithmIdentifier.ECDSA_SHA_256,  # -7
     COSEAlgorithmIdentifier.RSASSA_PKCS1_v1_5_SHA_256,  # -257
