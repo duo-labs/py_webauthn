@@ -68,19 +68,28 @@ class TestDecodeCredentialPublicKey(TestCase):
         )
 
     def test_decodes_p384_ec2_public_key(self) -> None:
+        """
+        This ES384 (P-384) public key was generated on a real FIDO2 device via
+        tools.passkeys.dev in December 2026, provided by @MasterKale in
+        https://github.com/duo-labs/py_webauthn/pull/297. The trailing credProtect extension
+        bytes in the original capture were removed to match what registration stores.
+        """
         decoded = decode_credential_public_key(
             base64url_to_bytes(
-                "pQECAzgiIAIhWDDSVDp7PUQU39Qd-1uySSCLMnlSk-Oqc382OtodrEsgUu7B_NMxZZPu72xiVZoPgQMiWDDffLqOyrVPNyVqWLXx6Hai1_fqCy4VDfiRzfHsO9Ix7J1JBoXiDM2oV-mzvTf1Q24"
+                "pQECAzgiIAIhWDCgQoJhJ_giWPLxzXmwPZqDkzKNkCqyfDdecjCuumJfkrOTKaNXxunC5QsVMtzD1r0iWDCtrghV298CXRDQH6CL0cT9YhmRXwXch1ta-nucnHwz6uBWR6Bf7-ry-n2vXx-0zU4"
             )
         )
 
-        assert isinstance(decoded, DecodedEC2PublicKey)
-        assert decoded.kty == COSEKTY.EC2
-        assert decoded.alg == COSEAlgorithmIdentifier.ECDSA_SHA_384
-        assert decoded.crv == COSECRV.P384
-        assert decoded.x and bytes_to_base64url(decoded.x) == (
-            "0lQ6ez1EFN_UHftbskkgizJ5UpPjqnN_NjraHaxLIFLuwfzTMWWT7u9sYlWaD4ED"
+        if not isinstance(decoded, DecodedEC2PublicKey):
+            self.fail(f"Expected DecodedEC2PublicKey, got {type(decoded).__name__}")
+        self.assertEqual(decoded.kty, COSEKTY.EC2)
+        self.assertEqual(decoded.alg, COSEAlgorithmIdentifier.ECDSA_SHA_384)
+        self.assertEqual(decoded.crv, COSECRV.P384)
+        self.assertEqual(
+            bytes_to_base64url(decoded.x),
+            "oEKCYSf4Iljy8c15sD2ag5MyjZAqsnw3XnIwrrpiX5KzkymjV8bpwuULFTLcw9a9",
         )
-        assert decoded.y and bytes_to_base64url(decoded.y) == (
-            "33y6jsq1Tzclali18eh2otf36gsuFQ34kc3x7DvSMeydSQaF4gzNqFfps7039UNu"
+        self.assertEqual(
+            bytes_to_base64url(decoded.y),
+            "ra4IVdvfAl0Q0B-gi9HE_WIZkV8F3IdbWvp7nJx8M-rgVkegX-_q8vp9r18ftM1O",
         )
