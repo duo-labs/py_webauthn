@@ -1,7 +1,7 @@
 from unittest import TestCase
 
 from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
-from webauthn.helpers.cose import COSEKTY, COSEAlgorithmIdentifier
+from webauthn.helpers.cose import COSECRV, COSEKTY, COSEAlgorithmIdentifier
 from webauthn.helpers.decode_credential_public_key import (
     DecodedEC2PublicKey,
     DecodedRSAPublicKey,
@@ -65,4 +65,22 @@ class TestDecodeCredentialPublicKey(TestCase):
         assert (
             decoded.y
             and bytes_to_base64url(decoded.y) == "o0EM9dj0V-xJ1JwpE2XZ_8NRIt5KVvr71Zl0rB8BWOs"
+        )
+
+    def test_decodes_p384_ec2_public_key(self) -> None:
+        decoded = decode_credential_public_key(
+            base64url_to_bytes(
+                "pQECAzgiIAIhWDDSVDp7PUQU39Qd-1uySSCLMnlSk-Oqc382OtodrEsgUu7B_NMxZZPu72xiVZoPgQMiWDDffLqOyrVPNyVqWLXx6Hai1_fqCy4VDfiRzfHsO9Ix7J1JBoXiDM2oV-mzvTf1Q24"
+            )
+        )
+
+        assert isinstance(decoded, DecodedEC2PublicKey)
+        assert decoded.kty == COSEKTY.EC2
+        assert decoded.alg == COSEAlgorithmIdentifier.ECDSA_SHA_384
+        assert decoded.crv == COSECRV.P384
+        assert decoded.x and bytes_to_base64url(decoded.x) == (
+            "0lQ6ez1EFN_UHftbskkgizJ5UpPjqnN_NjraHaxLIFLuwfzTMWWT7u9sYlWaD4ED"
+        )
+        assert decoded.y and bytes_to_base64url(decoded.y) == (
+            "33y6jsq1Tzclali18eh2otf36gsuFQ34kc3x7DvSMeydSQaF4gzNqFfps7039UNu"
         )
