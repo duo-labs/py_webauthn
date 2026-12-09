@@ -1,7 +1,6 @@
 import hashlib
 from typing import List
 
-from cryptography import x509
 from cryptography.exceptions import InvalidSignature
 
 from webauthn.helpers import (
@@ -15,6 +14,7 @@ from webauthn.helpers.exceptions import (
     InvalidCertificateChain,
     InvalidRegistrationResponse,
 )
+from webauthn.helpers.load_cert_public_key import load_cert_public_key
 from webauthn.helpers.structs import AttestationStatement
 
 
@@ -62,9 +62,12 @@ def verify_packed(
         except InvalidCertificateChain as err:
             raise InvalidRegistrationResponse(f"{err} (Packed)")
 
-        attestation_cert_bytes = attestation_statement.x5c[0]
-        attestation_cert = x509.load_der_x509_certificate(attestation_cert_bytes)
-        attestation_cert_pub_key = attestation_cert.public_key()
+        try:
+            attestation_cert_pub_key = load_cert_public_key(attestation_statement.x5c[0])
+        except Exception as exc:
+            raise InvalidRegistrationResponse(
+                "Could not parse attestation certificate public key. See __cause__ for more info (Packed)"
+            ) from exc
 
         try:
             verify_signature(
