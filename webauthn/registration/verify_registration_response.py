@@ -197,9 +197,14 @@ def verify_registration_response(
     if not attested_credential_data.aaguid:
         raise InvalidRegistrationResponse("Authenticator did not provide an AAGUID")
 
-    decoded_credential_public_key = decode_credential_public_key(
-        attested_credential_data.credential_public_key
-    )
+    try:
+        decoded_credential_public_key = decode_credential_public_key(
+            attested_credential_data.credential_public_key
+        )
+    except Exception as exc:
+        raise InvalidRegistrationResponse(
+            "Credential public key was malformed. See __cause__ for more info"
+        ) from exc
 
     if decoded_credential_public_key.alg not in supported_pub_key_algs:
         raise InvalidRegistrationResponse(

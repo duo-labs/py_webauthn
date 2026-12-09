@@ -5,6 +5,7 @@
 **Changes:**
 
 - `"android-key"` attestation verification now accepts attestation certificates for ML-DSA keys, whose key description contains an additional context-specific `[11]` tag in the `AuthorizationList`
+- `verify_registration_response()` now raises `InvalidRegistrationResponse` when the credential public key can't be decoded, for example when it is missing a required COSE member (previously `KeyError`, `InvalidPublicKeyStructure` or `UnsupportedPublicKeyType`)
 
 ## v3.0.1
 

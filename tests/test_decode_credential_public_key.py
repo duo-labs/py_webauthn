@@ -1,12 +1,13 @@
 from unittest import TestCase
 
-from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
-from webauthn.helpers.cose import COSEKTY, COSEAlgorithmIdentifier
+from webauthn.helpers import base64url_to_bytes, bytes_to_base64url, encode_cbor
+from webauthn.helpers.cose import COSECRV, COSEKTY, COSEAlgorithmIdentifier, COSEKey
 from webauthn.helpers.decode_credential_public_key import (
     DecodedEC2PublicKey,
     DecodedRSAPublicKey,
     decode_credential_public_key,
 )
+from webauthn.helpers.exceptions import InvalidPublicKeyStructure
 
 
 class TestDecodeCredentialPublicKey(TestCase):
@@ -66,3 +67,39 @@ class TestDecodeCredentialPublicKey(TestCase):
             decoded.y
             and bytes_to_base64url(decoded.y) == "o0EM9dj0V-xJ1JwpE2XZ_8NRIt5KVvr71Zl0rB8BWOs"
         )
+
+    def test_raises_on_missing_members(self) -> None:
+        keys = {
+            "OKP": {
+                COSEKey.KTY: COSEKTY.OKP,
+                COSEKey.ALG: COSEAlgorithmIdentifier.EDDSA,
+                COSEKey.CRV: COSECRV.ED25519,
+                COSEKey.X: bytes(32),
+            },
+            "EC2": {
+                COSEKey.KTY: COSEKTY.EC2,
+                COSEKey.ALG: COSEAlgorithmIdentifier.ECDSA_SHA_256,
+                COSEKey.CRV: COSECRV.P256,
+                COSEKey.X: bytes(32),
+                COSEKey.Y: bytes(32),
+            },
+            "RSA": {
+                COSEKey.KTY: COSEKTY.RSA,
+                COSEKey.ALG: COSEAlgorithmIdentifier.RSASSA_PKCS1_v1_5_SHA_256,
+                COSEKey.N: bytes(256),
+                COSEKey.E: b"\x01\x00\x01",
+            },
+            "ML-DSA": {
+                COSEKey.KTY: COSEKTY.ML_DSA,
+                COSEKey.ALG: COSEAlgorithmIdentifier.ML_DSA_65,
+                COSEKey.PUB: bytes(1952),
+            },
+        }
+
+        for kty, key in keys.items():
+            for missing in key:
+                with self.subTest(kty=kty, missing=int(missing)):
+                    incomplete_key = {k: v for k, v in key.items() if k != missing}
+
+                    with self.assertRaises(InvalidPublicKeyStructure):
+                        decode_credential_public_key(encode_cbor(incomplete_key))
