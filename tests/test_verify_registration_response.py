@@ -472,6 +472,61 @@ class TestVerifyRegistrationResponse(TestCase):
 
                 self.assertIsInstance(raised.exception.__cause__, InvalidPublicKeyStructure)
 
+    def test_raises_on_unusable_credential_public_key(self) -> None:
+        credential_public_key = base64url_to_bytes(
+            "pQECAyYgASFYIEhW1CRfuNlIN6XTPKw0RbvzeaIlRMrDwwep-uq_-3WQIlgg1FZwd_RZRsqS_qgKCDvcVh7ScoKNo3w5h5fv3ihUSww"
+        )
+        attestation_object: dict = parse_cbor(
+            base64url_to_bytes(
+                "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVjESZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2NFAAAAFwAAAAAAAAAAAAAAAAAAAAAAQPctcQPE5oNRRJk_nO_371mf7qE7qIodzr0eOf6ACvnMB1oQG165dqutoi1U44shGezu5_gkTjmOPeJO0N8a7P-lAQIDJiABIVggSFbUJF-42Ug3pdM8rDRFu_N5oiVEysPDB6n66r_7dZAiWCDUVnB39FlGypL-qAoIO9xWHtJygo2jfDmHl-_eKFRLDA"
+            )
+        )
+        auth_data: bytes = attestation_object["authData"]
+        assert auth_data.endswith(credential_public_key)
+        public_key: dict = parse_cbor(credential_public_key)
+
+        # Each of these keys decodes fine but would make verify_authentication_response() raise
+        # later on, so they shouldn't be accepted during registration
+        unusable_keys = {
+            "EC2 key with an RSA alg": {**public_key, 3: -257},
+            "EC2 point not on the curve": {**public_key, -2: b"\x01" * 32, -3: b"\x02" * 32},
+            "EC2 key with an unknown crv": {**public_key, -1: 99},
+            "OKP key with a crv other than Ed25519": {1: 1, 3: -8, -1: 4, -2: b"\x09" * 32},
+            "OKP key with a short x": {1: 1, 3: -8, -1: 6, -2: b"\x09" * 5},
+            "RSA key with a tiny modulus": {1: 3, 3: -257, -1: b"\x01", -2: b"\x01"},
+        }
+
+        for description, unusable_key in unusable_keys.items():
+            with self.subTest(description):
+                attestation_object["authData"] = auth_data[
+                    : -len(credential_public_key)
+                ] + encode_cbor(unusable_key)
+
+                with self.assertRaisesRegex(
+                    InvalidRegistrationResponse,
+                    "Credential public key could not be used for signature verification. See __cause__ for more info",
+                ):
+                    verify_registration_response(
+                        credential={
+                            "id": "9y1xA8Tmg1FEmT-c7_fvWZ_uoTuoih3OvR45_oAK-cwHWhAbXrl2q62iLVTjiyEZ7O7n-CROOY494k7Q3xrs_w",
+                            "rawId": "9y1xA8Tmg1FEmT-c7_fvWZ_uoTuoih3OvR45_oAK-cwHWhAbXrl2q62iLVTjiyEZ7O7n-CROOY494k7Q3xrs_w",
+                            "response": {
+                                "attestationObject": bytes_to_base64url(
+                                    encode_cbor(attestation_object)
+                                ),
+                                "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiVHdON240V1R5R0tMYzRaWS1xR3NGcUtuSE00bmdscXN5VjBJQ0psTjJUTzlYaVJ5RnRya2FEd1V2c3FsLWdrTEpYUDZmbkYxTWxyWjUzTW00UjdDdnciLCJvcmlnaW4iOiJodHRwOi8vbG9jYWxob3N0OjUwMDAiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+                            },
+                            "type": "public-key",
+                            "clientExtensionResults": {},
+                        },
+                        expected_challenge=base64url_to_bytes(
+                            "TwN7n4WTyGKLc4ZY-qGsFqKnHM4nglqsyV0ICJlN2TO9XiRyFtrkaDwUvsql-gkLJXP6fnF1MlrZ53Mm4R7Cvw"
+                        ),
+                        expected_origin="http://localhost:5000",
+                        expected_rp_id="localhost",
+                        supported_pub_key_algs=[-7, -8, -257],
+                    )
+
     def test_raises_on_bad_client_data_json(self) -> None:
         with self.assertRaisesRegex(
             InvalidRegistrationResponse,

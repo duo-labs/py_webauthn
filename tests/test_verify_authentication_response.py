@@ -342,6 +342,44 @@ class TestVerifyAuthenticationResponse(TestCase):
 
         assert verification.new_sign_count == 1
 
+    def test_raises_on_unusable_credential_public_key(self) -> None:
+        from webauthn.helpers import encode_cbor
+
+        # Unusable keys that older versions of verify_registration_response() accepted
+        unusable_keys = {
+            "EC2 key with an RSA alg": {1: 2, 3: -257, -1: 1, -2: b"\x01" * 32, -3: b"\x02" * 32},
+            "EC2 point not on the curve": {1: 2, 3: -7, -1: 1, -2: b"\x01" * 32, -3: b"\x02" * 32},
+            "OKP key with a short x": {1: 1, 3: -8, -1: 6, -2: b"\x09" * 5},
+            "RSA key with a tiny modulus": {1: 3, 3: -257, -1: b"\x01", -2: b"\x01"},
+        }
+
+        for description, unusable_key in unusable_keys.items():
+            with self.subTest(description):
+                with self.assertRaisesRegex(
+                    InvalidAuthenticationResponse,
+                    "Credential public key could not be used to verify the signature",
+                ):
+                    verify_authentication_response(
+                        credential="""{
+                            "id": "EDx9FfAbp4obx6oll2oC4-CZuDidRVV4gZhxC529ytlnqHyqCStDUwfNdm1SNHAe3X5KvueWQdAX3x9R1a2b9Q",
+                            "rawId": "EDx9FfAbp4obx6oll2oC4-CZuDidRVV4gZhxC529ytlnqHyqCStDUwfNdm1SNHAe3X5KvueWQdAX3x9R1a2b9Q",
+                            "response": {
+                                "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MBAAAATg",
+                                "clientDataJSON": "eyJjaGFsbGVuZ2UiOiJ4aTMwR1BHQUZZUnhWRHBZMXNNMTBEYUx6VlFHNjZudi1fN1JVYXpIMHZJMll2RzhMWWdERW52TjVmWlpOVnV2RUR1TWk5dGUzVkxxYjQyTjBma0xHQSIsImNsaWVudEV4dGVuc2lvbnMiOnt9LCJoYXNoQWxnb3JpdGhtIjoiU0hBLTI1NiIsIm9yaWdpbiI6Imh0dHA6Ly9sb2NhbGhvc3Q6NTAwMCIsInR5cGUiOiJ3ZWJhdXRobi5nZXQifQ",
+                                "signature": "MEUCIGisVZOBapCWbnJJvjelIzwpixxIwkjCCb5aCHafQu68AiEA88v-2pJNNApPFwAKFiNuf82-2hBxYW5kGwVweeoxCwo"
+                            },
+                            "type": "public-key",
+                            "clientExtensionResults": {}
+                        }""",
+                        expected_challenge=base64url_to_bytes(
+                            "xi30GPGAFYRxVDpY1sM10DaLzVQG66nv-_7RUazH0vI2YvG8LYgDEnvN5fZZNVuvEDuMi9te3VLqb42N0fkLGA"
+                        ),
+                        expected_rp_id="localhost",
+                        expected_origin="http://localhost:5000",
+                        credential_public_key=encode_cbor(unusable_key),
+                        credential_current_sign_count=0,
+                    )
+
     def test_raises_on_bad_authenticator_data(self):
         with self.assertRaisesRegex(
             InvalidAuthenticationResponse,
