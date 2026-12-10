@@ -13,7 +13,7 @@ from webauthn.helpers import (
     parse_registration_credential_json,
 )
 from webauthn.helpers.cose import COSEAlgorithmIdentifier
-from webauthn.helpers.exceptions import InvalidRegistrationResponse
+from webauthn.helpers.exceptions import InvalidBackupFlags, InvalidRegistrationResponse
 from webauthn.helpers.structs import (
     AttestationFormat,
     ClientDataType,
@@ -222,80 +222,94 @@ def verify_registration_response(
             # Load any provided custom root certs
             pem_root_certs_bytes.extend(custom_certs)
 
-    if attestation_object.fmt == AttestationFormat.NONE:
-        # A "none" attestation should not contain _anything_ in its attestation statement
-        any_att_stmt_fields_set = any(
-            [field is not None for field in asdict(attestation_object.att_stmt).values()]
-        )
-
-        if any_att_stmt_fields_set:
-            raise InvalidRegistrationResponse(
-                "None attestation had unexpected attestation statement"
+    try:
+        if attestation_object.fmt == AttestationFormat.NONE:
+            # A "none" attestation should not contain _anything_ in its attestation statement
+            any_att_stmt_fields_set = any(
+                [field is not None for field in asdict(attestation_object.att_stmt).values()]
             )
 
-        # There's nothing else to verify, so mark the verification successful
-        verified = True
-    elif attestation_object.fmt == AttestationFormat.FIDO_U2F:
-        verified = verify_fido_u2f(
-            attestation_statement=attestation_object.att_stmt,
-            client_data_json=client_data_bytes,
-            rp_id_hash=auth_data.rp_id_hash,
-            credential_id=attested_credential_data.credential_id,
-            credential_public_key=attested_credential_data.credential_public_key,
-            aaguid=attested_credential_data.aaguid,
-            pem_root_certs_bytes=pem_root_certs_bytes,
-        )
-    elif attestation_object.fmt == AttestationFormat.PACKED:
-        verified = verify_packed(
-            attestation_statement=attestation_object.att_stmt,
-            attestation_object=attestation_object_bytes,
-            client_data_json=client_data_bytes,
-            credential_public_key=attested_credential_data.credential_public_key,
-            pem_root_certs_bytes=pem_root_certs_bytes,
-        )
-    elif attestation_object.fmt == AttestationFormat.TPM:
-        verified = verify_tpm(
-            attestation_statement=attestation_object.att_stmt,
-            attestation_object=attestation_object_bytes,
-            client_data_json=client_data_bytes,
-            credential_public_key=attested_credential_data.credential_public_key,
-            pem_root_certs_bytes=pem_root_certs_bytes,
-        )
-    elif attestation_object.fmt == AttestationFormat.APPLE:
-        verified = verify_apple(
-            attestation_statement=attestation_object.att_stmt,
-            attestation_object=attestation_object_bytes,
-            client_data_json=client_data_bytes,
-            credential_public_key=attested_credential_data.credential_public_key,
-            pem_root_certs_bytes=pem_root_certs_bytes,
-        )
-    elif attestation_object.fmt == AttestationFormat.ANDROID_SAFETYNET:
-        verified = verify_android_safetynet(
-            attestation_statement=attestation_object.att_stmt,
-            attestation_object=attestation_object_bytes,
-            client_data_json=client_data_bytes,
-            pem_root_certs_bytes=pem_root_certs_bytes,
-        )
-    elif attestation_object.fmt == AttestationFormat.ANDROID_KEY:
-        verified = verify_android_key(
-            attestation_statement=attestation_object.att_stmt,
-            attestation_object=attestation_object_bytes,
-            client_data_json=client_data_bytes,
-            credential_public_key=attested_credential_data.credential_public_key,
-            pem_root_certs_bytes=pem_root_certs_bytes,
-        )
-    else:
-        # Raise exception on an attestation format we're not prepared to verify
+            if any_att_stmt_fields_set:
+                raise InvalidRegistrationResponse(
+                    "None attestation had unexpected attestation statement"
+                )
+
+            # There's nothing else to verify, so mark the verification successful
+            verified = True
+        elif attestation_object.fmt == AttestationFormat.FIDO_U2F:
+            verified = verify_fido_u2f(
+                attestation_statement=attestation_object.att_stmt,
+                client_data_json=client_data_bytes,
+                rp_id_hash=auth_data.rp_id_hash,
+                credential_id=attested_credential_data.credential_id,
+                credential_public_key=attested_credential_data.credential_public_key,
+                aaguid=attested_credential_data.aaguid,
+                pem_root_certs_bytes=pem_root_certs_bytes,
+            )
+        elif attestation_object.fmt == AttestationFormat.PACKED:
+            verified = verify_packed(
+                attestation_statement=attestation_object.att_stmt,
+                attestation_object=attestation_object_bytes,
+                client_data_json=client_data_bytes,
+                credential_public_key=attested_credential_data.credential_public_key,
+                pem_root_certs_bytes=pem_root_certs_bytes,
+            )
+        elif attestation_object.fmt == AttestationFormat.TPM:
+            verified = verify_tpm(
+                attestation_statement=attestation_object.att_stmt,
+                attestation_object=attestation_object_bytes,
+                client_data_json=client_data_bytes,
+                credential_public_key=attested_credential_data.credential_public_key,
+                pem_root_certs_bytes=pem_root_certs_bytes,
+            )
+        elif attestation_object.fmt == AttestationFormat.APPLE:
+            verified = verify_apple(
+                attestation_statement=attestation_object.att_stmt,
+                attestation_object=attestation_object_bytes,
+                client_data_json=client_data_bytes,
+                credential_public_key=attested_credential_data.credential_public_key,
+                pem_root_certs_bytes=pem_root_certs_bytes,
+            )
+        elif attestation_object.fmt == AttestationFormat.ANDROID_SAFETYNET:
+            verified = verify_android_safetynet(
+                attestation_statement=attestation_object.att_stmt,
+                attestation_object=attestation_object_bytes,
+                client_data_json=client_data_bytes,
+                pem_root_certs_bytes=pem_root_certs_bytes,
+            )
+        elif attestation_object.fmt == AttestationFormat.ANDROID_KEY:
+            verified = verify_android_key(
+                attestation_statement=attestation_object.att_stmt,
+                attestation_object=attestation_object_bytes,
+                client_data_json=client_data_bytes,
+                credential_public_key=attested_credential_data.credential_public_key,
+                pem_root_certs_bytes=pem_root_certs_bytes,
+            )
+        else:
+            # Raise exception on an attestation format we're not prepared to verify
+            raise InvalidRegistrationResponse(
+                f'Unsupported attestation type "{attestation_object.fmt}"'
+            )
+    except InvalidRegistrationResponse:
+        raise
+    except Exception as exc:
+        # Malformed attestation statements can trip up the format-specific verifiers in
+        # all sorts of ways (bad types, truncated structures, unknown algorithms, etc...)
         raise InvalidRegistrationResponse(
-            f'Unsupported attestation type "{attestation_object.fmt}"'
-        )
+            f'Attestation statement for format "{attestation_object.fmt}" was malformed. See __cause__ for more info'
+        ) from exc
 
     # If we got this far and still couldn't verify things then raise an error instead
     # of simply returning False
     if not verified:
         raise InvalidRegistrationResponse("Attestation statement could not be verified")
 
-    parsed_backup_flags = parse_backup_flags(auth_data.flags)
+    try:
+        parsed_backup_flags = parse_backup_flags(auth_data.flags)
+    except InvalidBackupFlags as exc:
+        raise InvalidRegistrationResponse(
+            "Authenticator data contained invalid backup flags. See __cause__ for more info"
+        ) from exc
 
     return VerifiedRegistration(
         credential_id=attested_credential_data.credential_id,

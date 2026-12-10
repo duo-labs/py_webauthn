@@ -5,6 +5,7 @@ from webauthn.helpers import base64url_to_bytes, parse_authentication_credential
 from webauthn.helpers.exceptions import (
     InvalidAuthenticationResponse,
     InvalidAuthenticatorDataStructure,
+    InvalidBackupFlags,
     InvalidJSONStructure,
 )
 
@@ -438,3 +439,65 @@ class TestVerifyAuthenticationResponse(TestCase):
                 ),
                 credential_current_sign_count=9,
             )
+
+    def test_raises_on_invalid_backup_flags(self) -> None:
+        import hashlib
+        import json
+        import struct
+
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec
+
+        from webauthn.helpers import bytes_to_base64url, encode_cbor
+
+        private_key = ec.generate_private_key(ec.SECP256R1())
+        public_numbers = private_key.public_key().public_numbers()
+        credential_public_key = encode_cbor(
+            {
+                1: 2,
+                3: -7,
+                -1: 1,
+                -2: public_numbers.x.to_bytes(32, "big"),
+                -3: public_numbers.y.to_bytes(32, "big"),
+            }
+        )
+
+        # UP and BS (backup state) are set, BE (backup eligibility) is not
+        authenticator_data = hashlib.sha256(b"example.com").digest() + bytes([0x11])
+        authenticator_data += struct.pack(">I", 1)
+        challenge = b"challenge"
+        client_data_json = json.dumps(
+            {
+                "type": "webauthn.get",
+                "challenge": bytes_to_base64url(challenge),
+                "origin": "https://example.com",
+            }
+        ).encode()
+        signature = private_key.sign(
+            authenticator_data + hashlib.sha256(client_data_json).digest(),
+            ec.ECDSA(hashes.SHA256()),
+        )
+
+        with self.assertRaisesRegex(
+            InvalidAuthenticationResponse,
+            "Authenticator data contained invalid backup flags. See __cause__ for more info",
+        ) as raised:
+            verify_authentication_response(
+                credential={
+                    "id": bytes_to_base64url(b"credential-id"),
+                    "rawId": bytes_to_base64url(b"credential-id"),
+                    "response": {
+                        "authenticatorData": bytes_to_base64url(authenticator_data),
+                        "clientDataJSON": bytes_to_base64url(client_data_json),
+                        "signature": bytes_to_base64url(signature),
+                    },
+                    "type": "public-key",
+                },
+                expected_challenge=challenge,
+                expected_rp_id="example.com",
+                expected_origin="https://example.com",
+                credential_public_key=credential_public_key,
+                credential_current_sign_count=0,
+            )
+
+        self.assertIsInstance(raised.exception.__cause__, InvalidBackupFlags)
