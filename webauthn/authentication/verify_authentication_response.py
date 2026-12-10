@@ -183,6 +183,12 @@ def verify_authentication_response(
         )
     except InvalidSignature:
         raise InvalidAuthenticationResponse("Could not verify authentication signature")
+    except Exception as exc:
+        # The stored credential public key couldn't be used, e.g. because it was registered
+        # before verify_registration_response() rejected unusable keys
+        raise InvalidAuthenticationResponse(
+            "Credential public key could not be used to verify the signature. See __cause__ for more info"
+        ) from exc
 
     parsed_backup_flags = parse_backup_flags(auth_data.flags)
 

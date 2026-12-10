@@ -2,15 +2,25 @@ import hashlib
 from dataclasses import dataclass, asdict
 from typing import Any, Dict, List, Mapping, Optional, Union
 
+from cryptography.hazmat.primitives.asymmetric.ec import EllipticCurvePublicKey
+from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
+
 from webauthn.helpers import (
     aaguid_to_string,
     bytes_to_base64url,
     byteslike_to_bytes,
     decode_credential_public_key,
+    decoded_public_key_to_cryptography,
     parse_attestation_object,
     parse_client_data_json,
     parse_backup_flags,
     parse_registration_credential_json,
+)
+from webauthn.helpers.algorithms import (
+    get_ec2_sig_alg,
+    get_rsa_pkcs1_sig_alg,
+    get_rsa_pss_sig_alg,
+    is_rsa_pkcs,
 )
 from webauthn.helpers.cose import COSEAlgorithmIdentifier
 from webauthn.helpers.exceptions import InvalidRegistrationResponse
@@ -21,6 +31,12 @@ from webauthn.helpers.structs import (
     PublicKeyCredentialType,
     RegistrationCredential,
     TokenBindingStatus,
+)
+from webauthn.helpers.decode_credential_public_key import (
+    DecodedEC2PublicKey,
+    DecodedMLDSAPublicKey,
+    DecodedOKPPublicKey,
+    DecodedRSAPublicKey,
 )
 from .formats.android_key import verify_android_key
 from .formats.android_safetynet import verify_android_safetynet
@@ -211,6 +227,15 @@ def verify_registration_response(
             f'Unsupported credential public key alg "{decoded_credential_public_key.alg}", expected one of: {supported_pub_key_algs}'
         )
 
+    # Make sure the public key can actually be used to verify signatures later on (e.g. EC2 points
+    # are on the specified curve, the alg is usable with the key type, etc...)
+    try:
+        _assert_public_key_is_usable(decoded_credential_public_key)
+    except Exception as exc:
+        raise InvalidRegistrationResponse(
+            "Credential public key could not be used for signature verification. See __cause__ for more info"
+        ) from exc
+
     if not isinstance(attestation_object.fmt, str):
         raise InvalidRegistrationResponse("malformed attestation type")
 
@@ -309,3 +334,25 @@ def verify_registration_response(
         credential_device_type=parsed_backup_flags.credential_device_type,
         credential_backed_up=parsed_backup_flags.credential_backed_up,
     )
+
+
+def _assert_public_key_is_usable(
+    decoded_public_key: Union[
+        DecodedOKPPublicKey,
+        DecodedEC2PublicKey,
+        DecodedRSAPublicKey,
+        DecodedMLDSAPublicKey,
+    ],
+) -> None:
+    """Raise if the decoded credential public key cannot be used by `verify_signature()` with its
+    own alg, which is what `verify_authentication_response()` will try to do later on
+    """
+    public_key = decoded_public_key_to_cryptography(decoded_public_key)
+
+    if isinstance(public_key, EllipticCurvePublicKey):
+        get_ec2_sig_alg(decoded_public_key.alg)
+    elif isinstance(public_key, RSAPublicKey):
+        if is_rsa_pkcs(decoded_public_key.alg):
+            get_rsa_pkcs1_sig_alg(decoded_public_key.alg)
+        else:
+            get_rsa_pss_sig_alg(decoded_public_key.alg)
