@@ -15,7 +15,7 @@ from webauthn.helpers import (
     parse_authentication_credential_json,
     verify_signature,
 )
-from webauthn.helpers.exceptions import InvalidAuthenticationResponse
+from webauthn.helpers.exceptions import InvalidBackupFlags, InvalidAuthenticationResponse
 from webauthn.helpers.structs import (
     AuthenticationCredential,
     ClientDataType,
@@ -184,7 +184,12 @@ def verify_authentication_response(
     except InvalidSignature:
         raise InvalidAuthenticationResponse("Could not verify authentication signature")
 
-    parsed_backup_flags = parse_backup_flags(auth_data.flags)
+    try:
+        parsed_backup_flags = parse_backup_flags(auth_data.flags)
+    except InvalidBackupFlags as exc:
+        raise InvalidAuthenticationResponse(
+            "Authenticator data contained invalid backup flags. See __cause__ for more info"
+        ) from exc
 
     return VerifiedAuthentication(
         credential_id=credential.raw_id,
