@@ -1,6 +1,7 @@
 from unittest import TestCase
 
 from webauthn.helpers import base64url_to_bytes
+from webauthn.helpers.exceptions import InvalidRegistrationResponse
 from webauthn.helpers.structs import AttestationFormat
 from webauthn import verify_registration_response
 
@@ -108,3 +109,145 @@ class TestVerifyRegistrationResponsePacked(TestCase):
             "2HSjHnh6MJpYWpxZRwaRklp0QYA6W7NepLha6aIOBP0"
         )
         assert verification.aaguid == "53414d53-554e-4700-0000-000000000000"
+
+
+class TestVerifyRegistrationResponsePackedCertRequirements(TestCase):
+    """
+    The attestation certificate in a packed "x5c" attestation must meet
+    https://www.w3.org/TR/webauthn-2/#sctn-packed-attestation-cert-requirements
+    """
+
+    def _verify(self, *, subject_attributes: list, ca: bool) -> None:
+        import datetime
+        import hashlib
+        import json
+        import struct
+
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.x509.oid import NameOID
+
+        from webauthn.helpers import bytes_to_base64url, encode_cbor
+
+        now = datetime.datetime.now(datetime.timezone.utc)
+        root_key = ec.generate_private_key(ec.SECP256R1())
+        root_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Test Root")])
+        root_cert = (
+            x509.CertificateBuilder()
+            .subject_name(root_name)
+            .issuer_name(root_name)
+            .public_key(root_key.public_key())
+            .serial_number(1)
+            .not_valid_before(now - datetime.timedelta(days=1))
+            .not_valid_after(now + datetime.timedelta(days=1))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .sign(root_key, hashes.SHA256())
+        )
+        attestation_key = ec.generate_private_key(ec.SECP256R1())
+        attestation_cert = (
+            x509.CertificateBuilder()
+            .subject_name(
+                x509.Name([x509.NameAttribute(oid, value) for oid, value in subject_attributes])
+            )
+            .issuer_name(root_name)
+            .public_key(attestation_key.public_key())
+            .serial_number(2)
+            .not_valid_before(now - datetime.timedelta(days=1))
+            .not_valid_after(now + datetime.timedelta(days=1))
+            .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
+            .sign(root_key, hashes.SHA256())
+        )
+
+        credential_key = ec.generate_private_key(ec.SECP256R1()).public_key().public_numbers()
+        credential_id = b"credential-id"
+        auth_data = b"".join(
+            [
+                hashlib.sha256(b"example.com").digest(),
+                bytes([0x45]),  # UP, UV, AT
+                struct.pack(">I", 0),
+                bytes(16),
+                struct.pack(">H", len(credential_id)),
+                credential_id,
+                encode_cbor(
+                    {
+                        1: 2,
+                        3: -7,
+                        -1: 1,
+                        -2: credential_key.x.to_bytes(32, "big"),
+                        -3: credential_key.y.to_bytes(32, "big"),
+                    }
+                ),
+            ]
+        )
+        challenge = b"challenge"
+        client_data_json = json.dumps(
+            {
+                "type": "webauthn.create",
+                "challenge": bytes_to_base64url(challenge),
+                "origin": "https://example.com",
+            }
+        ).encode()
+        sig = attestation_key.sign(
+            auth_data + hashlib.sha256(client_data_json).digest(), ec.ECDSA(hashes.SHA256())
+        )
+        attestation_object = encode_cbor(
+            {
+                "fmt": "packed",
+                "attStmt": {
+                    "alg": -7,
+                    "sig": sig,
+                    "x5c": [attestation_cert.public_bytes(serialization.Encoding.DER)],
+                },
+                "authData": auth_data,
+            }
+        )
+
+        verify_registration_response(
+            credential={
+                "id": bytes_to_base64url(credential_id),
+                "rawId": bytes_to_base64url(credential_id),
+                "response": {
+                    "attestationObject": bytes_to_base64url(attestation_object),
+                    "clientDataJSON": bytes_to_base64url(client_data_json),
+                },
+                "type": "public-key",
+            },
+            expected_challenge=challenge,
+            expected_origin="https://example.com",
+            expected_rp_id="example.com",
+            pem_root_certs_bytes_by_fmt={
+                AttestationFormat.PACKED: [root_cert.public_bytes(serialization.Encoding.PEM)],
+            },
+        )
+
+    def test_cert_requirements(self) -> None:
+        from cryptography.x509.oid import NameOID
+
+        valid_subject = [
+            (NameOID.COUNTRY_NAME, "US"),
+            (NameOID.ORGANIZATION_NAME, "Test Vendor"),
+            (NameOID.ORGANIZATIONAL_UNIT_NAME, "Authenticator Attestation"),
+            (NameOID.COMMON_NAME, "Test Authenticator"),
+        ]
+
+        # Sanity check that a compliant certificate verifies
+        self._verify(subject_attributes=valid_subject, ca=False)
+
+        invalid_cases = {
+            "Certificate subject was missing C": (valid_subject[1:], False),
+            "Certificate subject was missing O": ([valid_subject[0]] + valid_subject[2:], False),
+            'Certificate subject OU was not "Authenticator Attestation"': (
+                valid_subject[:2]
+                + [(NameOID.ORGANIZATIONAL_UNIT_NAME, "Something Else")]
+                + valid_subject[3:],
+                False,
+            ),
+            "Certificate subject was missing CN": (valid_subject[:3], False),
+            "Certificate Basic Constraints CA was not False": (valid_subject, True),
+        }
+
+        for expected_error, (subject_attributes, ca) in invalid_cases.items():
+            with self.subTest(expected_error):
+                with self.assertRaisesRegex(InvalidRegistrationResponse, expected_error):
+                    self._verify(subject_attributes=subject_attributes, ca=ca)

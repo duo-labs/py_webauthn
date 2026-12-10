@@ -1,7 +1,9 @@
 import hashlib
-from typing import List
+from typing import List, Optional
 
 from cryptography.exceptions import InvalidSignature
+from pyasn1.codec.ber.decoder import decode as ber_decode
+from pyasn1_modules.rfc5280 import BasicConstraints, Certificate
 
 from webauthn.helpers import (
     decode_credential_public_key,
@@ -80,6 +82,18 @@ def verify_packed(
             raise InvalidRegistrationResponse(
                 "Could not verify attestation statement signature (Packed)"
             )
+
+        # Verify that attestnCert meets the requirements in § 8.2.1 Packed Attestation Statement
+        # Certificate Requirements.
+        try:
+            problem = _check_attestation_cert_requirements(attestation_statement.x5c[0])
+        except Exception as exc:
+            raise InvalidRegistrationResponse(
+                "Could not parse attestation certificate. See __cause__ for more info (Packed)"
+            ) from exc
+
+        if problem:
+            raise InvalidRegistrationResponse(f"{problem} (Packed)")
     else:
         # Self Attestation
         decoded_pub_key = decode_credential_public_key(credential_public_key)
@@ -104,3 +118,58 @@ def verify_packed(
             )
 
     return True
+
+
+_OID_COUNTRY_NAME = (2, 5, 4, 6)
+_OID_ORGANIZATION_NAME = (2, 5, 4, 10)
+_OID_ORGANIZATIONAL_UNIT_NAME = (2, 5, 4, 11)
+_OID_COMMON_NAME = (2, 5, 4, 3)
+_OID_BASIC_CONSTRAINTS = (2, 5, 29, 19)
+
+
+def _check_attestation_cert_requirements(cert_bytes: bytes) -> Optional[str]:
+    """Return a description of the first way the DER attestation certificate violates
+    https://www.w3.org/TR/webauthn-2/#sctn-packed-attestation-cert-requirements, or None.
+
+    pyasn1 is used because some attestation certificates can't be loaded by cryptography (see
+    `load_cert_public_key()`).
+    """
+    cert, _ = ber_decode(cert_bytes, asn1Spec=Certificate())
+    tbs_certificate = cert["tbsCertificate"]
+
+    # Version MUST be set to 3 (which is indicated by an ASN.1 INTEGER with value 2).
+    if int(tbs_certificate["version"]) != 2:
+        return "Certificate version was not 3"
+
+    # Subject field MUST be set to C, O, OU ("Authenticator Attestation") and CN
+    subject_values: dict = {}
+    for rdn in tbs_certificate["subject"]["rdnSequence"]:
+        for attribute in rdn:
+            value, _ = ber_decode(attribute["value"])
+            subject_values.setdefault(tuple(attribute["type"]), []).append(str(value))
+
+    for oid, name in (
+        (_OID_COUNTRY_NAME, "C"),
+        (_OID_ORGANIZATION_NAME, "O"),
+        (_OID_ORGANIZATIONAL_UNIT_NAME, "OU"),
+        (_OID_COMMON_NAME, "CN"),
+    ):
+        if not subject_values.get(oid):
+            return f"Certificate subject was missing {name}"
+
+    if "Authenticator Attestation" not in subject_values[_OID_ORGANIZATIONAL_UNIT_NAME]:
+        return 'Certificate subject OU was not "Authenticator Attestation"'
+
+    # The Basic Constraints extension MUST have the CA component set to false
+    extensions = tbs_certificate["extensions"]
+    if extensions.hasValue():
+        for extension in extensions:
+            if tuple(extension["extnID"]) != _OID_BASIC_CONSTRAINTS:
+                continue
+            basic_constraints, _ = ber_decode(
+                bytes(extension["extnValue"]), asn1Spec=BasicConstraints()
+            )
+            if bool(basic_constraints["cA"]):
+                return "Certificate Basic Constraints CA was not False"
+
+    return None
