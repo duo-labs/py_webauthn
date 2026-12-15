@@ -1,6 +1,15 @@
 from unittest import TestCase
+import datetime
+import hashlib
+import json
+import struct
 
-from webauthn.helpers import base64url_to_bytes
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
+
+from webauthn.helpers import base64url_to_bytes, bytes_to_base64url, encode_cbor
 from webauthn.helpers.exceptions import InvalidRegistrationResponse
 from webauthn.helpers.structs import AttestationFormat
 from webauthn import verify_registration_response
@@ -118,18 +127,6 @@ class TestVerifyRegistrationResponsePackedCertRequirements(TestCase):
     """
 
     def _verify(self, *, subject_attributes: list, ca: bool) -> None:
-        import datetime
-        import hashlib
-        import json
-        import struct
-
-        from cryptography import x509
-        from cryptography.hazmat.primitives import hashes, serialization
-        from cryptography.hazmat.primitives.asymmetric import ec
-        from cryptography.x509.oid import NameOID
-
-        from webauthn.helpers import bytes_to_base64url, encode_cbor
-
         now = datetime.datetime.now(datetime.timezone.utc)
         root_key = ec.generate_private_key(ec.SECP256R1())
         root_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Test Root")])
@@ -222,8 +219,6 @@ class TestVerifyRegistrationResponsePackedCertRequirements(TestCase):
         )
 
     def test_cert_requirements(self) -> None:
-        from cryptography.x509.oid import NameOID
-
         valid_subject = [
             (NameOID.COUNTRY_NAME, "US"),
             (NameOID.ORGANIZATION_NAME, "Test Vendor"),
