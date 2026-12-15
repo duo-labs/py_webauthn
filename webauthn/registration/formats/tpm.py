@@ -3,8 +3,8 @@ from typing import List
 from cryptography import x509
 from cryptography.exceptions import InvalidSignature
 from cryptography.x509 import (
+    DirectoryName,
     ExtendedKeyUsage,
-    GeneralName,
     Name,
     SubjectAlternativeName,
     Version,
@@ -232,8 +232,14 @@ def verify_tpm(
             f"Certificate missing extension {ExtensionOID.SUBJECT_ALTERNATIVE_NAME} (TPM)"
         )
 
-    # `type(tcg_at_tpm_values)` return "<class 'cryptography.x509.name.Name'>" so ignore mypy
-    tcg_at_tpm_values: Name = ext_subject_alt_name.get_values_for_type(GeneralName)[0]  # type: ignore[arg-type, assignment]
+    # The TPM manufacturer, model and version are conveyed in a directoryName, which isn't
+    # necessarily the first name in the extension
+    directory_names = ext_subject_alt_name.get_values_for_type(DirectoryName)
+    if not directory_names:
+        raise InvalidRegistrationResponse(
+            "Certificate Subject Alt Name did not contain a directoryName (TPM)"
+        )
+    tcg_at_tpm_values: Name = directory_names[0]
     tcg_at_tpm_manufacturer = None
     tcg_at_tpm_model = None
     tcg_at_tpm_version = None
@@ -272,11 +278,11 @@ def verify_tpm(
             f"Certificate missing extension {ExtensionOID.EXTENDED_KEY_USAGE} (TPM)"
         )
 
-    ext_key_usage_oid = ext_extended_key_usage[0].dotted_string
+    ext_key_usage_oids = [oid.dotted_string for oid in ext_extended_key_usage]
 
-    if ext_key_usage_oid != "2.23.133.8.3":
+    if "2.23.133.8.3" not in ext_key_usage_oids:
         raise InvalidRegistrationResponse(
-            f'Certificate Extended Key Usage OID "{ext_key_usage_oid}" was not "2.23.133.8.3" (TPM)'
+            f'Certificate Extended Key Usage OIDs {ext_key_usage_oids} did not contain "2.23.133.8.3" (TPM)'
         )
 
     try:
