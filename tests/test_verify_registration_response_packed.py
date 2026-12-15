@@ -232,7 +232,7 @@ class TestVerifyRegistrationResponsePackedCertRequirements(TestCase):
         invalid_cases = {
             "Certificate subject was missing C": (valid_subject[1:], False),
             "Certificate subject was missing O": ([valid_subject[0]] + valid_subject[2:], False),
-            'Certificate subject OU was not "Authenticator Attestation"': (
+            'Certificate subject OU "Something Else" was not "Authenticator Attestation"': (
                 valid_subject[:2]
                 + [(NameOID.ORGANIZATIONAL_UNIT_NAME, "Something Else")]
                 + valid_subject[3:],
