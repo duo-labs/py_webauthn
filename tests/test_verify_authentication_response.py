@@ -466,6 +466,7 @@ class TestVerifyAuthenticationResponse(TestCase):
 
         # UP and BS (backup state) are set, BE (backup eligibility) is not
         authenticator_data = hashlib.sha256(b"example.com").digest() + bytes([0x11])
+        # Append the signature counter (value 1) as a 4-byte big-endian unsigned integer
         authenticator_data += struct.pack(">I", 1)
         challenge = b"challenge"
         client_data_json = json.dumps(
