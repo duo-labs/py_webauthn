@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, cast
 
 from cryptography import x509
 from cryptography.exceptions import InvalidSignature
@@ -11,7 +11,7 @@ from cryptography.x509 import (
     BasicConstraints,
 )
 from cryptography.x509.extensions import ExtensionNotFound
-from cryptography.x509.oid import ExtensionOID
+from cryptography.x509.oid import ExtensionOID, ObjectIdentifier
 
 from webauthn.helpers import (
     decode_credential_public_key,
@@ -25,6 +25,7 @@ from webauthn.helpers.decode_credential_public_key import (
     DecodedRSAPublicKey,
 )
 from webauthn.helpers.exceptions import (
+    InvalidAttestationCertificate,
     InvalidCertificateChain,
     InvalidRegistrationResponse,
 )
@@ -36,6 +37,10 @@ from webauthn.helpers.tpm.structs import (
     TPMPubAreaParametersECC,
     TPMPubAreaParametersRSA,
 )
+from webauthn.helpers.validate_certificate_ext_fido_gen_ce_aaguid import (
+    ID_FIDO_GEN_CE_AAGUID,
+    validate_certificate_ext_fido_gen_ce_aaguid,
+)
 
 
 def verify_tpm(
@@ -44,6 +49,7 @@ def verify_tpm(
     attestation_object: bytes,
     client_data_json: bytes,
     credential_public_key: bytes,
+    aaguid: bytes,
     pem_root_certs_bytes: List[bytes],
 ) -> bool:
     """Verify a "tpm" attestation statement
@@ -78,7 +84,7 @@ def verify_tpm(
             pem_root_certs_bytes=pem_root_certs_bytes,
         )
     except InvalidCertificateChain as err:
-        raise InvalidRegistrationResponse(f"{err} (TPM)")
+        raise InvalidRegistrationResponse(f"{err} (TPM)") from err
 
     # Verify that the public key specified by the parameters and unique fields of
     # pubArea is identical to the credentialPublicKey in the attestedCredentialData
@@ -302,12 +308,24 @@ def verify_tpm(
     # If aikCert contains an extension with OID 1.3.6.1.4.1.45724.1.1.4
     # (id-fido-gen-ce-aaguid) verify that the value of this extension matches the
     # aaguid in authenticatorData.
-    # TODO: Implement this later if we can find a TPM that returns something here
-    # try:
-    #     fido_gen_ce_aaguid = cert_extensions.get_extension_for_oid(
-    #         ObjectIdentifier("1.3.6.1.4.1.45724.1.1.4")
-    #     )
-    # except ExtensionNotFound:
-    #     pass
+    #
+    # A critical extension is accepted: unlike § 8.2.1 (packed), § 8.3.1 doesn't forbid it.
+    try:
+        # Ignore mypy because we're casting to a known type
+        ext_fido_gen_ce_aaguid = cert_extensions.get_extension_for_oid(
+            ObjectIdentifier(ID_FIDO_GEN_CE_AAGUID)
+        )
+    except ExtensionNotFound:
+        pass
+    else:
+        # cryptography doesn't know this OID, so .value is an UnrecognizedExtension whose .value
+        # is the raw DER inside extnValue (i.e. the inner OCTET STRING, tag 0x04 + length + AAGUID)
+        ext_value = cast(x509.UnrecognizedExtension, ext_fido_gen_ce_aaguid.value)
+        try:
+            validate_certificate_ext_fido_gen_ce_aaguid(
+                extension_value=ext_value.value, aaguid=aaguid
+            )
+        except InvalidAttestationCertificate as err:
+            raise InvalidRegistrationResponse(f"{err} (TPM)") from err
 
     return True
