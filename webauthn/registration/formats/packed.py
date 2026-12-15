@@ -157,6 +157,11 @@ def _check_attestation_cert_requirements(cert_bytes: bytes) -> Optional[str]:
         if not subject_values.get(oid):
             return f"Certificate subject was missing {name}"
 
+    country_name = subject_values[_OID_COUNTRY_NAME]
+    country_name_str = "".join(country_name)
+    if len(country_name_str) != 2:
+        return f'Certificate subject C "{country_name_str}" was not two-character ISO 3166 code'
+
     ou_name = subject_values[_OID_ORGANIZATIONAL_UNIT_NAME]
     ou_name_str = "".join(ou_name)
     if ou_name_str != "Authenticator Attestation":
