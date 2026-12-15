@@ -6,6 +6,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, ExtensionOID
+from cryptography.x509.extensions import SubjectAlternativeName
 
 from webauthn.helpers import base64url_to_bytes, bytes_to_base64url, encode_cbor, parse_cbor
 from webauthn.helpers.structs import AttestationFormat
@@ -163,9 +164,11 @@ class TestVerifyRegistrationResponseTPM(TestCase):
             base64url_to_bytes(credential_dict["response"]["attestationObject"])
         )
         aik_cert = x509.load_der_x509_certificate(attestation_object["attStmt"]["x5c"][0])
-        tpm_directory_name = aik_cert.extensions.get_extension_for_oid(
+        tpm_ext_subject_alt_name = aik_cert.extensions.get_extension_for_oid(
             ExtensionOID.SUBJECT_ALTERNATIVE_NAME
-        ).value.get_values_for_type(x509.DirectoryName)[0]
+        ).value
+        tpm_subject_alt_name = cast(SubjectAlternativeName, tpm_ext_subject_alt_name)
+        tpm_directory_name = tpm_subject_alt_name.get_values_for_type(x509.DirectoryName)[0]
 
         issuer_key = ec.generate_private_key(ec.SECP256R1())
         builder = (
