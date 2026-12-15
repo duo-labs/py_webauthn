@@ -1,6 +1,13 @@
 from unittest import TestCase
+from typing import cast
+import json
 
-from webauthn.helpers import base64url_to_bytes
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import ExtendedKeyUsageOID, ExtensionOID
+
+from webauthn.helpers import base64url_to_bytes, bytes_to_base64url, encode_cbor, parse_cbor
 from webauthn.helpers.structs import AttestationFormat
 from webauthn import verify_registration_response
 
@@ -139,15 +146,6 @@ class TestVerifyRegistrationResponseTPM(TestCase):
         Re-issue the Surface Pro 4 AIK certificate (same public key, so the attestation signature
         still verifies) with extra EKU and SAN entries placed before the TPM ones.
         """
-        import json
-
-        from cryptography import x509
-        from cryptography.hazmat.primitives import hashes, serialization
-        from cryptography.hazmat.primitives.asymmetric import ec
-        from cryptography.x509.oid import ExtendedKeyUsageOID, ExtensionOID
-
-        from webauthn.helpers import bytes_to_base64url, encode_cbor, parse_cbor
-
         credential = """{
             "id": "2O_TSbHXS3KJwx5uwajcqbKwWCBeHjOBCXXb7vrPfUU",
             "rawId": "2O_TSbHXS3KJwx5uwajcqbKwWCBeHjOBCXXb7vrPfUU",
