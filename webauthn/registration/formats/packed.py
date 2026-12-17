@@ -165,15 +165,12 @@ def _check_attestation_cert_requirements(cert_bytes: bytes, *, aaguid: bytes) ->
         if not subject_values.get(oid):
             return f"Certificate subject was missing {name}"
 
-    country_name = subject_values[_OID_COUNTRY_NAME]
-    country_name_str = "".join(country_name)
-    if len(country_name_str) != 2:
-        return f'Certificate subject C "{country_name_str}" was not two-character ISO 3166 code'
+    # Check each value on its own; a subject can carry several of the same attribute
+    if not any(len(c) == 2 for c in subject_values[_OID_COUNTRY_NAME]):
+        return "Certificate subject C was not a two-character ISO 3166 code"
 
-    ou_name = subject_values[_OID_ORGANIZATIONAL_UNIT_NAME]
-    ou_name_str = "".join(ou_name)
-    if ou_name_str != "Authenticator Attestation":
-        return f'Certificate subject OU "{ou_name_str}" was not "Authenticator Attestation"'
+    if "Authenticator Attestation" not in subject_values[_OID_ORGANIZATIONAL_UNIT_NAME]:
+        return 'Certificate subject OU was not "Authenticator Attestation"'
 
     extensions = tbs_certificate["extensions"]
     if extensions.hasValue():
