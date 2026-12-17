@@ -3,6 +3,7 @@ from json.decoder import JSONDecodeError
 from typing import Any, Dict, Union, Optional, List
 
 from .base64url_to_bytes import base64url_to_bytes
+from .bytes_to_base64url import bytes_to_base64url
 from .exceptions import InvalidRegistrationResponse, InvalidJSONStructure
 from .structs import (
     AuthenticatorAttachment,
@@ -95,5 +96,9 @@ def parse_registration_credential_json(
         raise InvalidRegistrationResponse(
             "Could not parse registration credential from JSON data. See __cause__ for more info"
         ) from exc
+
+    # Reject a malformed or mismatched `id` here, before callers store or look it up
+    if bytes_to_base64url(registration_credential.raw_id) != cred_id:
+        raise InvalidJSONStructure("Credential id and rawId were not equivalent")
 
     return registration_credential

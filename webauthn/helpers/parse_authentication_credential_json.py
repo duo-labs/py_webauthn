@@ -4,6 +4,7 @@ from typing import Any, Dict, Union
 
 from .exceptions import InvalidAuthenticationResponse, InvalidJSONStructure
 from .base64url_to_bytes import base64url_to_bytes
+from .bytes_to_base64url import bytes_to_base64url
 from .structs import (
     AuthenticationCredential,
     AuthenticatorAssertionResponse,
@@ -98,5 +99,9 @@ def parse_authentication_credential_json(
         raise InvalidAuthenticationResponse(
             "Could not parse authentication credential from JSON data. See __cause__ for more info"
         ) from exc
+
+    # Reject a malformed or mismatched `id` here, before callers use it to look up a credential
+    if bytes_to_base64url(authentication_credential.raw_id) != cred_id:
+        raise InvalidJSONStructure("Credential id and rawId were not equivalent")
 
     return authentication_credential

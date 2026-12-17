@@ -9,6 +9,7 @@
 - `"android-key"` attestation verification now supports attestation certificates that leverage ML-DSA algorithms ([#298](https://github.com/duo-labs/py_webauthn/pull/298), h/t @CommanderTvis)
 - `"android-key"` attestation verification now supports the newer Keystore Version 500 schema ([#291](https://github.com/duo-labs/py_webauthn/pull/291), h/t @choksi2212)
 - `verify_registration_response()` now consistently raises `InvalidRegistrationResponse` when the credential public key cannot be decoded. Previously this type of issue could raise `KeyError`, `InvalidPublicKeyStructure` or `UnsupportedPublicKeyType` depending on how the public key was malformed ([#301](https://github.com/duo-labs/py_webauthn/pull/301), h/t @TohruSu)
+- `parse_authentication_credential_json()` and `parse_registration_credential_json()` now raise `InvalidJSONStructure` when `id` is not the base64url encoding of `rawId`, so a malformed `id` is rejected before it can be used to look up a credential ([#310](https://github.com/duo-labs/py_webauthn/issues/310))
 
 ## v3.0.1
 
