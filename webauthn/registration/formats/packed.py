@@ -157,8 +157,15 @@ def _check_attestation_cert_requirements(cert_bytes: bytes) -> Optional[str]:
         if not subject_values.get(oid):
             return f"Certificate subject was missing {name}"
 
-    if "Authenticator Attestation" not in subject_values[_OID_ORGANIZATIONAL_UNIT_NAME]:
-        return 'Certificate subject OU was not "Authenticator Attestation"'
+    country_name = subject_values[_OID_COUNTRY_NAME]
+    country_name_str = "".join(country_name)
+    if len(country_name_str) != 2:
+        return f'Certificate subject C "{country_name_str}" was not two-character ISO 3166 code'
+
+    ou_name = subject_values[_OID_ORGANIZATIONAL_UNIT_NAME]
+    ou_name_str = "".join(ou_name)
+    if ou_name_str != "Authenticator Attestation":
+        return f'Certificate subject OU "{ou_name_str}" was not "Authenticator Attestation"'
 
     # The Basic Constraints extension MUST have the CA component set to false
     extensions = tbs_certificate["extensions"]
