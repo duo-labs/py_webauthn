@@ -10,6 +10,10 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
+from pyasn1.codec.der.decoder import decode as der_decode
+from pyasn1.codec.der.encoder import encode as der_encode
+from pyasn1.type import univ
+from pyasn1_modules.rfc5280 import Certificate, TBSCertificate
 
 # Arbitrary AAGUIDs
 AAGUID = bytes.fromhex("f8a011f38c0a4d15800617111f9edc7d")
@@ -41,3 +45,28 @@ def generate_root() -> Tuple[ec.EllipticCurvePrivateKey, x509.Certificate]:
         .sign(root_key, hashes.SHA256())
     )
     return root_key, root_cert
+
+
+def to_x509_v1(cert_der: bytes, issuer_key: ec.EllipticCurvePrivateKey) -> bytes:
+    """Re-encode an ECDSA-SHA256-signed certificate as X.509 v1 and re-sign it with the issuer's
+    key. cryptography can only build v3 certificates. v1 has no extensions, so they're dropped.
+    """
+    cert, _ = der_decode(cert_der, asn1Spec=Certificate())
+    v3_tbs = cert["tbsCertificate"]
+    v1_tbs = TBSCertificate()
+    for name in (
+        "serialNumber",
+        "signature",
+        "issuer",
+        "validity",
+        "subject",
+        "subjectPublicKeyInfo",
+    ):
+        v1_tbs[name] = v3_tbs[name]
+    v1_tbs["version"] = "v1"
+
+    cert["tbsCertificate"] = v1_tbs
+    cert["signature"] = univ.BitString.fromOctetString(
+        issuer_key.sign(der_encode(v1_tbs), ec.ECDSA(hashes.SHA256()))
+    )
+    return der_encode(cert)

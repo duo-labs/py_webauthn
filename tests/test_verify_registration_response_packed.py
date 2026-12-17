@@ -4,6 +4,7 @@ import hashlib
 import json
 import struct
 from typing import Optional
+import warnings
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -15,7 +16,12 @@ from webauthn.helpers.exceptions import InvalidRegistrationResponse
 from webauthn.helpers.structs import AttestationFormat
 from webauthn import verify_registration_response
 
-from .helpers.attestation_certificates import AAGUID_OID, OTHER_AAGUID, der_octet_string
+from .helpers.attestation_certificates import (
+    AAGUID_OID,
+    OTHER_AAGUID,
+    der_octet_string,
+    to_x509_v1,
+)
 
 # The AAGUID in the authenticator data that _verify() builds
 CERT_REQUIREMENTS_AAGUID = bytes(16)
@@ -140,6 +146,7 @@ class TestVerifyRegistrationResponsePackedCertRequirements(TestCase):
         aaguid_extension_value: Optional[bytes] = None,
         aaguid_extension_critical: bool = False,
         with_root_cert: bool = True,
+        x509_version_1: bool = False,
     ) -> None:
         now = datetime.datetime.now(datetime.timezone.utc)
         root_key = ec.generate_private_key(ec.SECP256R1())
@@ -156,17 +163,19 @@ class TestVerifyRegistrationResponsePackedCertRequirements(TestCase):
             .sign(root_key, hashes.SHA256())
         )
         attestation_key = ec.generate_private_key(ec.SECP256R1())
+        # Skip cryptography's attribute validation so non-compliant subjects (e.g. a three-letter
+        # C) can be built. It warns instead of raising when skipped, so silence that.
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            subject = x509.Name(
+                [
+                    x509.NameAttribute(oid, value, _validate=False)
+                    for oid, value in subject_attributes
+                ]
+            )
         attestation_cert_builder = (
             x509.CertificateBuilder()
-            .subject_name(
-                x509.Name(
-                    # _validate=False so tests can build a malformed C
-                    [
-                        x509.NameAttribute(oid, value, _validate=False)
-                        for oid, value in subject_attributes
-                    ]
-                )
-            )
+            .subject_name(subject)
             .issuer_name(root_name)
             .public_key(attestation_key.public_key())
             .serial_number(2)
@@ -180,6 +189,9 @@ class TestVerifyRegistrationResponsePackedCertRequirements(TestCase):
                 critical=aaguid_extension_critical,
             )
         attestation_cert = attestation_cert_builder.sign(root_key, hashes.SHA256())
+        attestation_cert_bytes = attestation_cert.public_bytes(serialization.Encoding.DER)
+        if x509_version_1:
+            attestation_cert_bytes = to_x509_v1(attestation_cert_bytes, root_key)
 
         credential_key = ec.generate_private_key(ec.SECP256R1()).public_key().public_numbers()
         credential_id = b"credential-id"
@@ -219,7 +231,7 @@ class TestVerifyRegistrationResponsePackedCertRequirements(TestCase):
                 "attStmt": {
                     "alg": -7,
                     "sig": sig,
-                    "x5c": [attestation_cert.public_bytes(serialization.Encoding.DER)],
+                    "x5c": [attestation_cert_bytes],
                 },
                 "authData": auth_data,
             }
@@ -256,15 +268,22 @@ class TestVerifyRegistrationResponsePackedCertRequirements(TestCase):
         # Sanity check that a compliant certificate verifies
         self._verify(subject_attributes=valid_subject, ca=False)
 
-        invalid_cases = {
-            "Certificate subject was missing C": (valid_subject[1:], False),
-            "Certificate subject was missing O": ([valid_subject[0]] + valid_subject[2:], False),
+        c_error = "Certificate subject C was not a two-character ISO 3166 code"
+        ou_error = 'Certificate subject OU was not "Authenticator Attestation"'
+        # (expected error, subject attributes, ca). A list, since some cases share an error
+        invalid_cases = [
+            ("Certificate subject was missing C", valid_subject[1:], False),
+            (c_error, [(NameOID.COUNTRY_NAME, "USA")] + valid_subject[1:], False),
+            (c_error, [(NameOID.COUNTRY_NAME, "U")] + valid_subject[1:], False),
             # Split values must not be joined into a match
-            "Certificate subject C was not a two-character ISO 3166 code": (
+            (
+                c_error,
                 [(NameOID.COUNTRY_NAME, "U"), (NameOID.COUNTRY_NAME, "S")] + valid_subject[1:],
                 False,
             ),
-            'Certificate subject OU was not "Authenticator Attestation"': (
+            ("Certificate subject was missing O", [valid_subject[0]] + valid_subject[2:], False),
+            (
+                ou_error,
                 valid_subject[:2]
                 + [
                     (NameOID.ORGANIZATIONAL_UNIT_NAME, "Authenticator "),
@@ -273,14 +292,35 @@ class TestVerifyRegistrationResponsePackedCertRequirements(TestCase):
                 + valid_subject[3:],
                 False,
             ),
-            "Certificate subject was missing CN": (valid_subject[:3], False),
-            "Certificate Basic Constraints CA was not False": (valid_subject, True),
-        }
+            ("Certificate subject was missing CN", valid_subject[:3], False),
+            ("Certificate Basic Constraints CA was not False", valid_subject, True),
+        ]
 
-        for expected_error, (subject_attributes, ca) in invalid_cases.items():
-            with self.subTest(expected_error):
+        for expected_error, subject_attributes, ca in invalid_cases:
+            with self.subTest(expected_error=expected_error, subject=subject_attributes, ca=ca):
                 with self.assertRaisesRegex(InvalidRegistrationResponse, expected_error):
                     self._verify(subject_attributes=subject_attributes, ca=ca)
+
+    def test_raises_on_x509_version_1(self) -> None:
+        valid_subject = [
+            (NameOID.COUNTRY_NAME, "US"),
+            (NameOID.ORGANIZATION_NAME, "Test Vendor"),
+            (NameOID.ORGANIZATIONAL_UNIT_NAME, "Authenticator Attestation"),
+            (NameOID.COMMON_NAME, "Test Authenticator"),
+        ]
+
+        # The v1 certificate chains to the root, so only the version check rejects it
+        for with_root_cert in (True, False):
+            with self.subTest(with_root_cert=with_root_cert):
+                with self.assertRaisesRegex(
+                    InvalidRegistrationResponse, r"Certificate version was not 3 \(Packed\)"
+                ):
+                    self._verify(
+                        subject_attributes=valid_subject,
+                        ca=False,
+                        with_root_cert=with_root_cert,
+                        x509_version_1=True,
+                    )
 
     def test_aaguid_extension(self) -> None:
         valid_subject = [
