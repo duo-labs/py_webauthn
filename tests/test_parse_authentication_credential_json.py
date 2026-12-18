@@ -34,6 +34,23 @@ class TestParseClientDataJSON(TestCase):
                 }
             )
 
+    def test_raises_on_id_not_equivalent_to_raw_id(self) -> None:
+        for cred_id in ["not-base64url!\x00", "BBBB", "AAAA=="]:
+            with self.subTest(cred_id=cred_id):
+                with self.assertRaisesRegex(InvalidAuthenticationResponse, "not equivalent"):
+                    parse_authentication_credential_json(
+                        {
+                            "id": cred_id,
+                            "rawId": "AAAA",
+                            "response": {
+                                "clientDataJSON": "e30",
+                                "authenticatorData": "AAAA",
+                                "signature": "AAAA",
+                            },
+                            "type": "public-key",
+                        }
+                    )
+
     def test_raises_on_missing_client_data_json(self) -> None:
         with self.assertRaisesRegex(InvalidJSONStructure, "missing required clientDataJSON"):
             parse_authentication_credential_json(
