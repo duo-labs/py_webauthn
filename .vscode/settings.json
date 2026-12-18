@@ -14,5 +14,7 @@
         "--ignore-revs-file",
         ".git-blame-ignore-revs"
     ],
-    "python.analysis.autoImportCompletions": true
+    "python.analysis.autoImportCompletions": true,
+    "ruff.enable": false,
+    "flake8.enabled": false
 }

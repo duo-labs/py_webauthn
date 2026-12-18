@@ -1,7 +1,18 @@
 from unittest import TestCase
+import hashlib
+import json
+import struct
+
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
 
 from webauthn import verify_authentication_response
-from webauthn.helpers import base64url_to_bytes, parse_authentication_credential_json
+from webauthn.helpers import (
+    base64url_to_bytes,
+    parse_authentication_credential_json,
+    bytes_to_base64url,
+    encode_cbor,
+)
 from webauthn.helpers.exceptions import (
     InvalidAuthenticationResponse,
     InvalidAuthenticatorDataStructure,
@@ -441,15 +452,6 @@ class TestVerifyAuthenticationResponse(TestCase):
             )
 
     def test_raises_on_invalid_backup_flags(self) -> None:
-        import hashlib
-        import json
-        import struct
-
-        from cryptography.hazmat.primitives import hashes
-        from cryptography.hazmat.primitives.asymmetric import ec
-
-        from webauthn.helpers import bytes_to_base64url, encode_cbor
-
         private_key = ec.generate_private_key(ec.SECP256R1())
         public_numbers = private_key.public_key().public_numbers()
         credential_public_key = encode_cbor(
@@ -464,6 +466,7 @@ class TestVerifyAuthenticationResponse(TestCase):
 
         # UP and BS (backup state) are set, BE (backup eligibility) is not
         authenticator_data = hashlib.sha256(b"example.com").digest() + bytes([0x11])
+        # Append the signature counter (value 1) as a 4-byte big-endian unsigned integer
         authenticator_data += struct.pack(">I", 1)
         challenge = b"challenge"
         client_data_json = json.dumps(
