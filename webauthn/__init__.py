@@ -8,7 +8,7 @@ from .authentication.verify_authentication_response import (
 )
 from .helpers import base64url_to_bytes, options_to_json
 
-__version__ = "3.0.1"
+__version__ = "3.1.0"
 
 __all__ = [
     "generate_registration_options",
