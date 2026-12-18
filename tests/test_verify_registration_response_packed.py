@@ -159,7 +159,13 @@ class TestVerifyRegistrationResponsePackedCertRequirements(TestCase):
         attestation_cert_builder = (
             x509.CertificateBuilder()
             .subject_name(
-                x509.Name([x509.NameAttribute(oid, value) for oid, value in subject_attributes])
+                x509.Name(
+                    # _validate=False so tests can build a malformed C
+                    [
+                        x509.NameAttribute(oid, value, _validate=False)
+                        for oid, value in subject_attributes
+                    ]
+                )
             )
             .issuer_name(root_name)
             .public_key(attestation_key.public_key())
@@ -253,9 +259,17 @@ class TestVerifyRegistrationResponsePackedCertRequirements(TestCase):
         invalid_cases = {
             "Certificate subject was missing C": (valid_subject[1:], False),
             "Certificate subject was missing O": ([valid_subject[0]] + valid_subject[2:], False),
-            'Certificate subject OU "Something Else" was not "Authenticator Attestation"': (
+            # Split values must not be joined into a match
+            "Certificate subject C was not a two-character ISO 3166 code": (
+                [(NameOID.COUNTRY_NAME, "U"), (NameOID.COUNTRY_NAME, "S")] + valid_subject[1:],
+                False,
+            ),
+            'Certificate subject OU was not "Authenticator Attestation"': (
                 valid_subject[:2]
-                + [(NameOID.ORGANIZATIONAL_UNIT_NAME, "Something Else")]
+                + [
+                    (NameOID.ORGANIZATIONAL_UNIT_NAME, "Authenticator "),
+                    (NameOID.ORGANIZATIONAL_UNIT_NAME, "Attestation"),
+                ]
                 + valid_subject[3:],
                 False,
             ),
