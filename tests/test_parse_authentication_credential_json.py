@@ -37,7 +37,7 @@ class TestParseClientDataJSON(TestCase):
     def test_raises_on_id_not_equivalent_to_raw_id(self) -> None:
         for cred_id in ["not-base64url!\x00", "BBBB", "AAAA=="]:
             with self.subTest(cred_id=cred_id):
-                with self.assertRaisesRegex(InvalidJSONStructure, "not equivalent"):
+                with self.assertRaisesRegex(InvalidAuthenticationResponse, "not equivalent"):
                     parse_authentication_credential_json(
                         {
                             "id": cred_id,

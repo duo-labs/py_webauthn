@@ -99,6 +99,6 @@ def parse_registration_credential_json(
 
     # Reject a malformed or mismatched `id` here, before callers store or look it up
     if bytes_to_base64url(registration_credential.raw_id) != cred_id:
-        raise InvalidJSONStructure("Credential id and rawId were not equivalent")
+        raise InvalidRegistrationResponse("id and raw_id were not equivalent")
 
     return registration_credential

@@ -102,6 +102,6 @@ def parse_authentication_credential_json(
 
     # Reject a malformed or mismatched `id` here, before callers use it to look up a credential
     if bytes_to_base64url(authentication_credential.raw_id) != cred_id:
-        raise InvalidJSONStructure("Credential id and rawId were not equivalent")
+        raise InvalidAuthenticationResponse("id and raw_id were not equivalent")
 
     return authentication_credential
