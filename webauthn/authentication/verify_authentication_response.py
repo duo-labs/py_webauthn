@@ -56,6 +56,10 @@ def verify_authentication_response(
 ) -> VerifiedAuthentication:
     """Verify a response from navigator.credentials.get()
 
+    This function does not check that the credential belongs to the user being authenticated, or
+    that its ID is one of the `allowCredentials` that were requested. Before calling it, look up
+    the stored credential for that user by the credential ID in the response, and pass its public key.
+
     Args:
         - `credential`: The value returned from `navigator.credentials.get()`. Can be either a
           stringified JSON object, a plain dict, or an instance of AuthenticationCredential
