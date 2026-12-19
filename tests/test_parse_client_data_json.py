@@ -153,3 +153,37 @@ class TestParseClientDataJSON(TestCase):
 
         assert output.token_binding
         assert output.token_binding.id is None
+
+    def test_rejects_challenge_that_is_not_valid_base64url(self):
+        client_data_str = json.dumps(
+            {
+                "type": "webauthn.create",
+                "challenge": "Y2hhbGxlbmdl!",
+                "origin": "http://localhost:5000",
+            }
+        )
+        client_data_bytes = client_data_str.encode("utf-8")
+
+        with self.assertRaisesRegex(
+            InvalidJSONStructure,
+            '"challenge" was not valid base64url',
+        ):
+            parse_client_data_json(client_data_bytes)
+
+    def test_rejects_non_boolean_cross_origin(self):
+        # The string "false" must not be coerced to True.
+        client_data_str = json.dumps(
+            {
+                "type": "webauthn.create",
+                "challenge": bytes_to_base64url(b"challenge"),
+                "origin": "http://localhost:5000",
+                "crossOrigin": "false",
+            }
+        )
+        client_data_bytes = client_data_str.encode("utf-8")
+
+        with self.assertRaisesRegex(
+            InvalidJSONStructure,
+            '"crossOrigin" was not a boolean',
+        ):
+            parse_client_data_json(client_data_bytes)

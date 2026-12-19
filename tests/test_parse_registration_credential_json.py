@@ -49,7 +49,7 @@ class TestParseRegistrationCredentialJSON(TestCase):
                     "id": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "rawId": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "response": {
-                        "clientDataJSON": "...",
+                        "clientDataJSON": "AAAA",
                     },
                 }
             )
@@ -60,8 +60,8 @@ class TestParseRegistrationCredentialJSON(TestCase):
                 "id": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                 "rawId": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                 "response": {
-                    "attestationObject": "...",
-                    "clientDataJSON": "...",
+                    "attestationObject": "AAAA",
+                    "clientDataJSON": "AAAA",
                 },
                 "type": "public-key",
             }
@@ -74,8 +74,8 @@ class TestParseRegistrationCredentialJSON(TestCase):
                     "id": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "rawId": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "response": {
-                        "attestationObject": "...",
-                        "clientDataJSON": "...",
+                        "attestationObject": "AAAA",
+                        "clientDataJSON": "AAAA",
                     },
                     "type": "not-a-public-key",
                 }
@@ -172,8 +172,8 @@ class TestParseRegistrationCredentialJSON(TestCase):
                     "id": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "rawId": "baddd",
                     "response": {
-                        "attestationObject": "...",
-                        "clientDataJSON": "...",
+                        "attestationObject": "AAAA",
+                        "clientDataJSON": "AAAA",
                     },
                     "type": "public-key",
                 }
@@ -189,7 +189,7 @@ class TestParseRegistrationCredentialJSON(TestCase):
                     "rawId": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "response": {
                         "attestationObject": "baddd",
-                        "clientDataJSON": "...",
+                        "clientDataJSON": "AAAA",
                     },
                     "type": "public-key",
                 }
@@ -204,7 +204,7 @@ class TestParseRegistrationCredentialJSON(TestCase):
                     "id": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "rawId": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "response": {
-                        "attestationObject": "...",
+                        "attestationObject": "AAAA",
                         "clientDataJSON": "baddd",
                     },
                     "type": "public-key",

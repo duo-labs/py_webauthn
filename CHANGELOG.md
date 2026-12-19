@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Changes:**
+
+- `base64url_to_bytes()` now rejects values that are not well-formed Base64URL (characters outside the Base64/Base64URL alphabets or malformed padding) instead of silently ignoring invalid characters. `parse_client_data_json()` likewise rejects a non-Base64URL `challenge` and a non-boolean `crossOrigin`
+
 ## v3.1.0
 
 **Changes:**

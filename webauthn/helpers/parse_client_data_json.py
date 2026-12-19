@@ -30,16 +30,31 @@ def parse_client_data_json(val: bytes) -> CollectedClientData:
     if "origin" not in json_dict:
         raise InvalidJSONStructure('clientDataJSON missing required property "origin"')
 
+    if not isinstance(json_dict["type"], str):
+        raise InvalidJSONStructure('clientDataJSON "type" was not a string')
+    if not isinstance(json_dict["origin"], str):
+        raise InvalidJSONStructure('clientDataJSON "origin" was not a string')
+    if not isinstance(json_dict["challenge"], str):
+        raise InvalidJSONStructure('clientDataJSON "challenge" was not a string')
+
+    try:
+        challenge = base64url_to_bytes(json_dict["challenge"])
+    except ValueError as exc:
+        raise InvalidJSONStructure(
+            'clientDataJSON "challenge" was not valid base64url'
+        ) from exc
+
     client_data = CollectedClientData(
         type=json_dict["type"],
-        challenge=base64url_to_bytes(json_dict["challenge"]),
+        challenge=challenge,
         origin=json_dict["origin"],
     )
 
     # Populate optional values if set
     if "crossOrigin" in json_dict:
-        cross_origin = bool(json_dict["crossOrigin"])
-        client_data.cross_origin = cross_origin
+        if not isinstance(json_dict["crossOrigin"], bool):
+            raise InvalidJSONStructure('clientDataJSON "crossOrigin" was not a boolean')
+        client_data.cross_origin = json_dict["crossOrigin"]
 
     if "tokenBinding" in json_dict:
         token_binding_dict = json_dict["tokenBinding"]
