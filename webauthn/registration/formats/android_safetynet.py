@@ -84,8 +84,13 @@ def verify_android_safetynet(
     if len(jws_parts) != 3:
         raise InvalidRegistrationResponse("Response JWS did not have three parts (SafetyNet)")
 
-    header_json = json.loads(base64url_to_bytes(jws_parts[0]))
-    payload_json = json.loads(base64url_to_bytes(jws_parts[1]))
+    try:
+        header_json = json.loads(base64url_to_bytes(jws_parts[0]))
+        payload_json = json.loads(base64url_to_bytes(jws_parts[1]))
+    except ValueError as err:
+        raise InvalidRegistrationResponse(
+            "Response JWS was not valid base64url-encoded JSON (SafetyNet)"
+        ) from err
 
     header = SafetyNetJWSHeader(
         alg=header_json.get("alg", ""),
@@ -136,7 +141,13 @@ def verify_android_safetynet(
 
     # Verify that the SafetyNet response actually came from the SafetyNet service
     # by following the steps in the SafetyNet online documentation.
-    x5c = [base64url_to_bytes(cert) for cert in header.x5c]
+    # Per RFC 7515, x5c values are standard Base64 (not Base64URL) DER.
+    try:
+        x5c = [base64.b64decode(cert, validate=True) for cert in header.x5c]
+    except ValueError as err:
+        raise InvalidRegistrationResponse(
+            "Response JWS x5c was not valid base64 (SafetyNet)"
+        ) from err
 
     if not payload.basic_integrity:
         raise InvalidRegistrationResponse("Could not verify device integrity (SafetyNet)")
@@ -173,7 +184,12 @@ def verify_android_safetynet(
 
     # Verify signature
     verification_data = f"{jws_parts[0]}.{jws_parts[1]}".encode("utf-8")
-    signature_bytes = base64url_to_bytes(signature_bytes_str)
+    try:
+        signature_bytes = base64url_to_bytes(signature_bytes_str)
+    except ValueError as err:
+        raise InvalidRegistrationResponse(
+            "Response JWS signature was not valid base64url (SafetyNet)"
+        ) from err
 
     if header.alg != "RS256":
         raise InvalidRegistrationResponse(f"JWS header alg was not RS256: {header.alg} (SafetyNet")

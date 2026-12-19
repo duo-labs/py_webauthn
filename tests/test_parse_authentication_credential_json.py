@@ -51,7 +51,7 @@ class TestParseClientDataJSON(TestCase):
                     "id": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "rawId": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "response": {
-                        "clientDataJSON": "...",
+                        "clientDataJSON": "AAAA",
                     },
                 }
             )
@@ -63,8 +63,8 @@ class TestParseClientDataJSON(TestCase):
                     "id": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "rawId": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "response": {
-                        "authenticatorData": "...",
-                        "clientDataJSON": "...",
+                        "authenticatorData": "AAAA",
+                        "clientDataJSON": "AAAA",
                     },
                 }
             )
@@ -75,9 +75,9 @@ class TestParseClientDataJSON(TestCase):
                 "id": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                 "rawId": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                 "response": {
-                    "authenticatorData": "...",
-                    "clientDataJSON": "...",
-                    "signature": "...",
+                    "authenticatorData": "AAAA",
+                    "clientDataJSON": "AAAA",
+                    "signature": "AAAA",
                 },
                 "type": "public-key",
             }
@@ -90,9 +90,9 @@ class TestParseClientDataJSON(TestCase):
                     "id": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "rawId": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "response": {
-                        "authenticatorData": "...",
-                        "clientDataJSON": "...",
-                        "signature": "...",
+                        "authenticatorData": "AAAA",
+                        "clientDataJSON": "AAAA",
+                        "signature": "AAAA",
                     },
                     "type": "not-a-public-key",
                 }
@@ -137,9 +137,9 @@ class TestParseClientDataJSON(TestCase):
                 "id": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                 "rawId": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                 "response": {
-                    "authenticatorData": "...",
-                    "clientDataJSON": "...",
-                    "signature": "...",
+                    "authenticatorData": "AAAA",
+                    "clientDataJSON": "AAAA",
+                    "signature": "AAAA",
                     "userHandle": "bW1pbGxlcg",
                 },
                 "type": "public-key",
@@ -154,9 +154,9 @@ class TestParseClientDataJSON(TestCase):
                 "id": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                 "rawId": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                 "response": {
-                    "authenticatorData": "...",
-                    "clientDataJSON": "...",
-                    "signature": "...",
+                    "authenticatorData": "AAAA",
+                    "clientDataJSON": "AAAA",
+                    "signature": "AAAA",
                 },
                 "type": "public-key",
             }
@@ -173,9 +173,9 @@ class TestParseClientDataJSON(TestCase):
                     "id": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "rawId": "baddd",
                     "response": {
-                        "authenticatorData": "...",
-                        "clientDataJSON": "...",
-                        "signature": "...",
+                        "authenticatorData": "AAAA",
+                        "clientDataJSON": "AAAA",
+                        "signature": "AAAA",
                     },
                     "type": "public-key",
                 }
@@ -191,8 +191,8 @@ class TestParseClientDataJSON(TestCase):
                     "rawId": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "response": {
                         "authenticatorData": "baddd",
-                        "clientDataJSON": "...",
-                        "signature": "...",
+                        "clientDataJSON": "AAAA",
+                        "signature": "AAAA",
                     },
                     "type": "public-key",
                 }
@@ -207,9 +207,9 @@ class TestParseClientDataJSON(TestCase):
                     "id": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "rawId": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "response": {
-                        "authenticatorData": "...",
+                        "authenticatorData": "AAAA",
                         "clientDataJSON": "baddd",
-                        "signature": "...",
+                        "signature": "AAAA",
                     },
                     "type": "public-key",
                 }
@@ -224,8 +224,8 @@ class TestParseClientDataJSON(TestCase):
                     "id": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "rawId": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
                     "response": {
-                        "authenticatorData": "...",
-                        "clientDataJSON": "...",
+                        "authenticatorData": "AAAA",
+                        "clientDataJSON": "AAAA",
                         "signature": "baddd",
                     },
                     "type": "public-key",

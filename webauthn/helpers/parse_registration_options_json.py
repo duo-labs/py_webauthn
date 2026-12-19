@@ -179,7 +179,12 @@ def parse_registration_options_json(
             if not isinstance(_cred_id, str):
                 raise InvalidJSONStructure("Options excludeCredentials entry missing required id")
 
-            _mapped = PublicKeyCredentialDescriptor(id=base64url_to_bytes(_cred_id))
+            try:
+                _mapped = PublicKeyCredentialDescriptor(id=base64url_to_bytes(_cred_id))
+            except ValueError as exc:
+                raise InvalidJSONStructure(
+                    "Options excludeCredentials entry id was not valid base64url"
+                ) from exc
 
             _transports = cred.get("transports")
             if _transports is not None:
