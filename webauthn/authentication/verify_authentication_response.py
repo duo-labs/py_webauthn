@@ -53,6 +53,7 @@ def verify_authentication_response(
     credential_public_key: bytes,
     credential_current_sign_count: int,
     require_user_verification: bool = False,
+    expected_cross_origin: bool = False,
 ) -> VerifiedAuthentication:
     """Verify a response from navigator.credentials.get()
 
@@ -71,6 +72,9 @@ def verify_authentication_response(
           used.
         - (optional) `require_user_verification`: Whether or not to require that the authenticator
           verified the user.
+        - (optional) `expected_cross_origin`: Whether the Relying Party expects the authentication
+          to occur in a cross-origin iframe. Responses whose client data has `crossOrigin: true`
+          are rejected unless this is True (WebAuthn Level 3 section 7.2). Defaults to False.
 
     Returns:
         Information about the authenticator
@@ -124,6 +128,11 @@ def verify_authentication_response(
             raise InvalidAuthenticationResponse(
                 f'Unexpected client data origin "{client_data.origin}", expected one of {expected_origin}'
             )
+
+    if client_data.cross_origin and not expected_cross_origin:
+        raise InvalidAuthenticationResponse(
+            "Client data indicated a cross-origin ceremony, but cross-origin was not expected"
+        )
 
     if client_data.token_binding:
         status = client_data.token_binding.status

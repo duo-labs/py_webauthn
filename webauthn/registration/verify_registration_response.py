@@ -72,6 +72,7 @@ def verify_registration_response(
     expected_origin: Union[str, List[str]],
     require_user_presence: bool = True,
     require_user_verification: bool = False,
+    expected_cross_origin: bool = False,
     supported_pub_key_algs: List[COSEAlgorithmIdentifier] = default_supported_pub_key_algs,
     pem_root_certs_bytes_by_fmt: Optional[Mapping[AttestationFormat, List[bytes]]] = None,
 ) -> VerifiedRegistration:
@@ -90,6 +91,9 @@ def verify_registration_response(
             during the registration. Should be False during auto registration.
         - (optional) `require_user_verification`: Whether or not to require that the authenticator
           verified the user.
+        - (optional) `expected_cross_origin`: Whether the Relying Party expects the registration to
+          occur in a cross-origin iframe. Responses whose client data has `crossOrigin: true` are
+          rejected unless this is True (WebAuthn Level 3 section 7.1). Defaults to False.
         - (optional) `supported_pub_key_algs`: A list of public key algorithm IDs the RP chooses to
           restrict support to. Defaults to all supported algorithm IDs.
         - (optional) `pem_root_certs_bytes_by_fmt`: A list of root certificates, in PEM format, to
@@ -148,6 +152,11 @@ def verify_registration_response(
             raise InvalidRegistrationResponse(
                 f'Unexpected client data origin "{client_data.origin}", expected one of {expected_origin}'
             )
+
+    if client_data.cross_origin and not expected_cross_origin:
+        raise InvalidRegistrationResponse(
+            "Client data indicated a cross-origin ceremony, but cross-origin was not expected"
+        )
 
     if client_data.token_binding:
         status = client_data.token_binding.status
