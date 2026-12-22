@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Changes:**
+
+- `parse_registration_credential_json()` and `parse_authentication_credential_json()` now raise `InvalidJSONStructure` when `id` is not the Base64URL-encoded form of `rawId`. `verify_registration_response()` and `verify_authentication_response()` raise the same exception for such a credential when it is passed in as JSON
+
 ## v3.1.0
 
 **Changes:**

@@ -211,6 +211,28 @@ class TestParseRegistrationCredentialJSON(TestCase):
                 }
             )
 
+    def test_raises_on_id_not_matching_raw_id(self) -> None:
+        bad_ids = {
+            "not base64url": "not-base64url!\x00",
+            "different credential": "AQIDBA",
+            "trailing NUL": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A\x00",
+            "padded": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A=",
+        }
+        for name, bad_id in bad_ids.items():
+            with self.subTest(name):
+                with self.assertRaisesRegex(InvalidJSONStructure, "id and rawId"):
+                    parse_registration_credential_json(
+                        {
+                            "id": bad_id,
+                            "rawId": "Uf6McRs03P3jwTODbKokXlPr-QwTUzRv41l_zm692_A",
+                            "response": {
+                                "attestationObject": "...",
+                                "clientDataJSON": "...",
+                            },
+                            "type": "public-key",
+                        }
+                    )
+
     def test_success_from_dict(self) -> None:
         # A bit more complex than a basic response, but it should get parsed all the same
         parsed = parse_registration_credential_json(
