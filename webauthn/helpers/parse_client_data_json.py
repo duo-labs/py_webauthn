@@ -1,6 +1,6 @@
+import binascii
 import json
 from json.decoder import JSONDecodeError
-from typing import Union
 
 from .base64url_to_bytes import base64url_to_bytes
 from .byteslike_to_bytes import byteslike_to_bytes
@@ -16,7 +16,7 @@ def parse_client_data_json(val: bytes) -> CollectedClientData:
 
     try:
         json_dict = json.loads(val)
-    except JSONDecodeError:
+    except (JSONDecodeError, UnicodeDecodeError):
         raise InvalidJSONStructure("Unable to decode clientDataJSON bytes as JSON")
 
     if type(json_dict) is not dict:
@@ -25,20 +25,35 @@ def parse_client_data_json(val: bytes) -> CollectedClientData:
     # Ensure required values are present in client data
     if "type" not in json_dict:
         raise InvalidJSONStructure('clientDataJSON missing required property "type"')
+    if not isinstance(json_dict["type"], str):
+        raise InvalidJSONStructure('clientDataJSON property "type" must be a string')
     if "challenge" not in json_dict:
         raise InvalidJSONStructure('clientDataJSON missing required property "challenge"')
+    if not isinstance(json_dict["challenge"], str):
+        raise InvalidJSONStructure('clientDataJSON property "challenge" must be a string')
     if "origin" not in json_dict:
         raise InvalidJSONStructure('clientDataJSON missing required property "origin"')
+    if not isinstance(json_dict["origin"], str):
+        raise InvalidJSONStructure('clientDataJSON property "origin" must be a string')
+
+    try:
+        challenge_bytes = base64url_to_bytes(json_dict["challenge"])
+    except (binascii.Error, ValueError) as exc:
+        raise InvalidJSONStructure(
+            'clientDataJSON property "challenge" was not valid Base64URL'
+        ) from exc
 
     client_data = CollectedClientData(
         type=json_dict["type"],
-        challenge=base64url_to_bytes(json_dict["challenge"]),
+        challenge=challenge_bytes,
         origin=json_dict["origin"],
     )
 
     # Populate optional values if set
     if "crossOrigin" in json_dict:
-        cross_origin = bool(json_dict["crossOrigin"])
+        cross_origin = json_dict["crossOrigin"]
+        if not isinstance(cross_origin, bool):
+            raise InvalidJSONStructure('clientDataJSON property "crossOrigin" must be a boolean')
         client_data.cross_origin = cross_origin
 
     if "tokenBinding" in json_dict:

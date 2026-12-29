@@ -153,3 +153,64 @@ class TestParseClientDataJSON(TestCase):
 
         assert output.token_binding
         assert output.token_binding.id is None
+
+    def test_rejects_non_string_type(self):
+        client_data_bytes = json.dumps(
+            {
+                "type": 123,
+                "challenge": bytes_to_base64url(b"challenge"),
+                "origin": "http://localhost:5000",
+            }
+        ).encode("utf-8")
+
+        with self.assertRaisesRegex(InvalidJSONStructure, '"type" must be a string'):
+            parse_client_data_json(client_data_bytes)
+
+    def test_rejects_non_string_challenge(self):
+        client_data_bytes = json.dumps(
+            {
+                "type": "webauthn.get",
+                "challenge": 123,
+                "origin": "http://localhost:5000",
+            }
+        ).encode("utf-8")
+
+        with self.assertRaisesRegex(InvalidJSONStructure, '"challenge" must be a string'):
+            parse_client_data_json(client_data_bytes)
+
+    def test_rejects_invalid_base64url_challenge(self):
+        client_data_bytes = json.dumps(
+            {
+                "type": "webauthn.get",
+                "challenge": "a",
+                "origin": "http://localhost:5000",
+            }
+        ).encode("utf-8")
+
+        with self.assertRaisesRegex(InvalidJSONStructure, '"challenge"'):
+            parse_client_data_json(client_data_bytes)
+
+    def test_rejects_non_string_origin(self):
+        client_data_bytes = json.dumps(
+            {
+                "type": "webauthn.get",
+                "challenge": bytes_to_base64url(b"challenge"),
+                "origin": ["http://localhost:5000"],
+            }
+        ).encode("utf-8")
+
+        with self.assertRaisesRegex(InvalidJSONStructure, '"origin" must be a string'):
+            parse_client_data_json(client_data_bytes)
+
+    def test_rejects_non_boolean_cross_origin(self):
+        client_data_bytes = json.dumps(
+            {
+                "type": "webauthn.get",
+                "challenge": bytes_to_base64url(b"challenge"),
+                "origin": "http://localhost:5000",
+                "crossOrigin": "false",
+            }
+        ).encode("utf-8")
+
+        with self.assertRaisesRegex(InvalidJSONStructure, '"crossOrigin" must be a boolean'):
+            parse_client_data_json(client_data_bytes)
