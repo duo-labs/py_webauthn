@@ -16,11 +16,11 @@ classifiers = [
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "pyasn1>=0.6.2",
     "pyasn1-modules>=0.4.2",
-    "cbor2>=6.1.2",
+    "cbor2>=6.4.0",
     "cryptography>=49.0.0",
     "pyOpenSSL>=26.3.0",
 ]

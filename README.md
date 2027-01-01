@@ -13,7 +13,7 @@ This module is available on **PyPI**:
 
 ## Requirements
 
-- Python 3.10 and up
+- Python 3.11 and up
 
 ## Usage
 
