@@ -13,3 +13,12 @@ class TestParseCBOR(TestCase):
             parse_cbor(malicious_cbor)
 
         self.assertRegex(str(exc.exception.__cause__), "Duplicate map key")
+
+    def test_should_reject_shared_references_in_cbor(self) -> None:
+        # Data: [28([]), 29(0)] (shareable value, then a reference to it)
+        malicious_cbor = bytes.fromhex("82d81c80d81d00")
+
+        with self.assertRaises(InvalidCBORData) as exc:
+            parse_cbor(malicious_cbor)
+
+        self.assertRegex(str(exc.exception.__cause__), "value sharing has been disabled")
